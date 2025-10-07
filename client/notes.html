@@ -1,21 +1,41 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <title>Notes / PDF Viewer</title>
-  <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>📘 Notes / PDF Viewer</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin:0; }
+    header { background:#2f80ed; color:#fff; padding:1rem; text-align:center; }
+    .notes-container { display:flex; height:calc(100vh - 100px); }
+    .left-column { width:28%; border-right:1px solid #ddd; padding:1rem; box-sizing:border-box; }
+    .right-column { flex:1; padding:1rem; box-sizing:border-box; }
+    #pdfList { list-style:none; padding:0; margin:0; max-height:65vh; overflow:auto; }
+    #pdfList li { margin-bottom:0.5rem; }
+    #pdfViewer { width:100%; height:100%; border:1px solid #ccc; }
+    .small { font-size:0.9rem; color:#444; }
+    button { padding:0.5rem 0.75rem; cursor:pointer; }
+    input[type=file] { margin-bottom:0.5rem; }
+  </style>
 </head>
 <body>
   <header>
     <h1>📘 Notes / PDF Viewer</h1>
+    <p class="small">Upload PDFs and click any file to view it.</p>
   </header>
 
   <main class="notes-container">
     <!-- Left column -->
     <div class="left-column">
-      <h2>📂 Your PDFs</h2>
-      <input type="file" id="pdfUpload" accept="application/pdf">
-      <ul id="pdfList"></ul>
+      <h3>📂 Your PDFs</h3>
+
+      <input type="file" id="pdfUpload" accept="application/pdf"><br>
+      <button id="uploadBtn">Upload</button>
+
+      <hr>
+      <ul id="pdfList"><!-- filled by JS --></ul>
+
+      <hr>
       <button onclick="location.href='index.html'">⬅️ Back to Home</button>
     </div>
 
@@ -26,34 +46,80 @@
   </main>
 
   <script>
-    const UPLOAD_URL = "http://localhost:8080/api/pdfs/upload";
-    const LIST_URL = "http://localhost:8080/api/pdfs";
+    // Adjust if your backend uses a different host/port
+    const BASE_URL = "http://localhost:8080";
 
+    // DOM refs
+    const pdfListEl = document.getElementById('pdfList');
+    const pdfViewer = document.getElementById('pdfViewer');
+    const uploadInput = document.getElementById('pdfUpload');
+    const uploadBtn = document.getElementById('uploadBtn');
+
+    // Fetch available PDFs from backend
     async function getPdfs() {
-      const res = await fetch(LIST_URL);
-      const pdfs = await res.json();
-      const pdfList = document.getElementById("pdfList");
-      pdfList.innerHTML = "";
-      pdfs.forEach(pdf => {
-        const li = document.createElement("li");
-        li.innerHTML = `<button onclick="viewPDF('http://localhost:8080/pdfs/server/src/main/resources/static/pdfs/Assignment_ BeyondChats - FSWD.pdf')">${pdf}</button>`;
-        pdfList.appendChild(li);
+      try {
+        const res = await fetch(`${BASE_URL}/api/pdfs`);
+        if (!res.ok) throw new Error('Failed to fetch PDF list');
+        const pdfs = await res.json();
+        renderPdfList(pdfs);
+      } catch (err) {
+        console.error(err);
+        pdfListEl.innerHTML = '<li style="color:crimson">Could not load PDFs (see console)</li>';
+      }
+    }
+
+    // Render list and wire click handlers
+    function renderPdfList(pdfs) {
+      pdfListEl.innerHTML = '';
+      if (!pdfs || pdfs.length === 0) {
+        pdfListEl.innerHTML = '<li class="small">No PDFs uploaded yet.</li>';
+        pdfViewer.src = '';
+        return;
+      }
+      pdfs.forEach(name => {
+        const li = document.createElement('li');
+        // build safe URL — IMPORTANT: do NOT include any local file path here
+        const url = `${BASE_URL}/pdfs/${encodeURIComponent(name)}`;
+        li.innerHTML = `<button data-url="${url}" style="width:100%; text-align:left;">${name}</button>`;
+        li.querySelector('button').addEventListener('click', () => viewPDF(url));
+        pdfListEl.appendChild(li);
       });
+      // Optionally auto-open the first PDF
+      // viewPDF(`${BASE_URL}/pdfs/${encodeURIComponent(pdfs[0])}`);
     }
 
+    // Show PDF in iframe
     function viewPDF(url) {
-      document.getElementById("pdfViewer").src = url;
+      // debug helper: open network tab if it fails
+      pdfViewer.src = url;
     }
 
-    document.getElementById("pdfUpload").addEventListener("change", async function() {
-      const file = this.files[0];
-      if (!file) return;
-      const formData = new FormData();
-      formData.append("file", file);
-      await fetch(UPLOAD_URL, { method: "POST", body: formData });
-      getPdfs();
+    // Upload handler
+    uploadBtn.addEventListener('click', async () => {
+      const file = uploadInput.files[0];
+      if (!file) { alert('Choose a PDF first'); return; }
+      if (file.type !== 'application/pdf') { alert('Only PDF allowed'); return; }
+
+      const fd = new FormData();
+      fd.append('file', file);
+
+      try {
+        const res = await fetch(`${BASE_URL}/api/pdfs/upload`, {
+          method: 'POST',
+          body: fd
+        });
+        if (!res.ok) throw new Error('Upload failed');
+        // refresh list
+        await getPdfs();
+        uploadInput.value = '';
+        alert('Upload successful');
+      } catch (err) {
+        console.error(err);
+        alert('Upload failed — check console');
+      }
     });
 
+    // init
     getPdfs();
   </script>
 </body>
