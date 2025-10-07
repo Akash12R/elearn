@@ -2,43 +2,680 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Progress Tracker</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>📊 Progress Analytics - BeyondChats</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📊</text></svg>">
 </head>
 <body>
   <header>
-    <h1>📊 Progress Tracker</h1>
+    <h1>📊 Learning Analytics Dashboard</h1>
+    <p>Track your progress, analyze performance trends, and celebrate achievements</p>
   </header>
 
   <main class="content">
-    <input type="text" id="user" placeholder="Your Name">
-    <input type="number" id="score" placeholder="Score">
-    <button onclick="updateProgress()">Update Progress</button>
-    <button onclick="getProgress()">Check Progress</button>
-    <p id="progressOutput"></p>
-    <button onclick="location.href='index.html'">⬅️ Back to Home</button>
+    <!-- User Input Section -->
+    <div class="user-setup-panel">
+      <h3>👤 User Profile</h3>
+      <div class="form-group">
+        <label for="userId">Your Username:</label>
+        <input type="text" id="userId" placeholder="Enter your username (e.g., john_doe)" />
+        <div class="input-hint">This will be used to track your progress across sessions</div>
+      </div>
+      <button id="loadProgressBtn" class="btn btn-primary" onclick="loadUserProgress()">
+        📈 Load My Progress
+      </button>
+    </div>
+
+    <!-- Progress Dashboard -->
+    <div id="progressDashboard" style="display: none;">
+      <!-- Overview Cards -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-icon">🎯</div>
+          <div class="stat-content">
+            <div class="stat-number" id="avgScore">-</div>
+            <div class="stat-label">Average Score</div>
+          </div>
+        </div>
+        
+        <div class="stat-card">
+          <div class="stat-icon">🏆</div>
+          <div class="stat-content">
+            <div class="stat-number" id="bestScore">-</div>
+            <div class="stat-label">Best Score</div>
+          </div>
+        </div>
+        
+        <div class="stat-card">
+          <div class="stat-icon">📝</div>
+          <div class="stat-content">
+            <div class="stat-number" id="totalQuizzes">-</div>
+            <div class="stat-label">Quizzes Taken</div>
+          </div>
+        </div>
+        
+        <div class="stat-card">
+          <div class="stat-icon">⏱️</div>
+          <div class="stat-content">
+            <div class="stat-number" id="studyTime">-</div>
+            <div class="stat-label">Study Hours</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Performance Trend -->
+      <div class="dashboard-section">
+        <h3>📈 Performance Trend</h3>
+        <div id="performanceTrend" class="trend-container">
+          <div class="trend-placeholder">
+            Complete more quizzes to see your performance trend
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent Activity -->
+      <div class="dashboard-section">
+        <h3>🕒 Recent Activity</h3>
+        <div id="recentActivity" class="activity-list">
+          <div class="activity-placeholder">
+            No recent activity found
+          </div>
+        </div>
+      </div>
+
+      <!-- Quiz History -->
+      <div class="dashboard-section">
+        <h3>📚 Quiz History</h3>
+        <div class="quiz-history-controls">
+          <button class="btn btn-secondary" onclick="showAllQuizzes()">
+            📋 View All Quizzes
+          </button>
+          <button class="btn btn-secondary" onclick="downloadProgress()">
+            📥 Download Report
+          </button>
+        </div>
+        <div id="quizHistory" class="quiz-history-list">
+          <div class="history-placeholder">
+            No quiz history available
+          </div>
+        </div>
+      </div>
+
+      <!-- Achievements Section -->
+      <div class="dashboard-section">
+        <h3>🏅 Achievements</h3>
+        <div id="achievements" class="achievements-grid">
+          <!-- Achievements will be populated by JavaScript -->
+        </div>
+      </div>
+
+      <!-- Study Goals -->
+      <div class="dashboard-section">
+        <h3>🎯 Study Goals</h3>
+        <div class="goals-container">
+          <div class="goal-item">
+            <div class="goal-label">Weekly Quiz Goal</div>
+            <div class="goal-progress">
+              <div class="progress-bar">
+                <div id="weeklyGoalProgress" class="progress-fill" style="width: 0%"></div>
+              </div>
+              <div class="goal-text">
+                <span id="weeklyQuizzes">0</span> / <span id="weeklyTarget">5</span> quizzes
+              </div>
+            </div>
+          </div>
+          
+          <div class="goal-item">
+            <div class="goal-label">Study Time Goal (Hours/Week)</div>
+            <div class="goal-progress">
+              <div class="progress-bar">
+                <div id="studyTimeGoalProgress" class="progress-fill" style="width: 0%"></div>
+              </div>
+              <div class="goal-text">
+                <span id="weeklyStudyHours">0</span> / <span id="studyTimeTarget">10</span> hours
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigation -->
+    <div class="navigation-section">
+      <button class="btn btn-secondary" onclick="location.href='index.html'">
+        ⬅️ Back to Home
+      </button>
+    </div>
   </main>
 
   <script>
-    const API_URL = "http://localhost:8080/api/progress";
+    const API_BASE = "http://localhost:8080/api/progress";
+    let currentUser = null;
+    let userProgress = null;
 
-    async function updateProgress() {
-      const user = document.getElementById("user").value;
-      const score = document.getElementById("score").value;
-      await fetch(API_URL + "/update", {
-        method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({user, score})
-      });
-      alert("Progress updated!");
+    // Load user from localStorage if available
+    window.addEventListener('load', () => {
+      const savedUser = localStorage.getItem('currentUser');
+      if (savedUser) {
+        document.getElementById('userId').value = savedUser;
+      }
+    });
+
+    async function loadUserProgress() {
+      const userId = document.getElementById('userId').value.trim();
+      
+      if (!userId) {
+        BeyondChats.Utils.showNotification('Please enter your username', 'error');
+        return;
+      }
+
+      currentUser = userId;
+      localStorage.setItem('currentUser', userId);
+
+      try {
+        document.getElementById('loadProgressBtn').disabled = true;
+        document.getElementById('loadProgressBtn').textContent = '📊 Loading...';
+
+        const response = await fetch(`${API_BASE}/${encodeURIComponent(userId)}`);
+        
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
+        userProgress = await response.json();
+        displayProgress(userProgress);
+        calculateAchievements(userProgress);
+        
+        BeyondChats.Utils.showNotification('Progress loaded successfully!', 'success');
+
+      } catch (error) {
+        console.error('Failed to load progress:', error);
+        BeyondChats.Utils.showNotification('Failed to load progress. Using local data.', 'error');
+        
+        // Fallback to localStorage data
+        const localProgress = getLocalProgress(userId);
+        displayProgress(localProgress);
+        calculateAchievements(localProgress);
+
+      } finally {
+        document.getElementById('loadProgressBtn').disabled = false;
+        document.getElementById('loadProgressBtn').textContent = '📈 Load My Progress';
+      }
     }
 
-    async function getProgress() {
-      const user = document.getElementById("user").value;
-      const res = await fetch(API_URL + "/" + user);
-      const score = await res.text();
-      document.getElementById("progressOutput").textContent = `Your score: ${score}`;
+    function displayProgress(data) {
+      const progress = data.progress || {};
+      const stats = data.statistics || {};
+      
+      // Show dashboard
+      document.getElementById('progressDashboard').style.display = 'block';
+      
+      // Update overview cards
+      document.getElementById('avgScore').textContent = (stats.averageScore || 0) + '%';
+      document.getElementById('bestScore').textContent = (progress.bestScore || 0) + '%';
+      document.getElementById('totalQuizzes').textContent = stats.totalQuizzes || 0;
+      document.getElementById('studyTime').textContent = (stats.totalStudyHours || 0) + 'h';
+
+      // Display performance trend
+      displayPerformanceTrend(stats);
+
+      // Display recent activity
+      displayRecentActivity(data.recentSessions || []);
+
+      // Display quiz history
+      displayQuizHistory(data.recentQuizzes || []);
+
+      // Update goals progress
+      updateGoalsProgress(stats);
+    }
+
+    function displayPerformanceTrend(stats) {
+      const trendContainer = document.getElementById('performanceTrend');
+      
+      if (stats.performanceTrend) {
+        const trendValue = stats.trendValue || 0;
+        const trendEmoji = stats.performanceTrend === 'improving' ? '📈' : 
+                          stats.performanceTrend === 'declining' ? '📉' : '➡️';
+        const trendColor = stats.performanceTrend === 'improving' ? 'var(--accent-color)' : 
+                          stats.performanceTrend === 'declining' ? 'var(--danger-color)' : 'var(--text-secondary)';
+        
+        trendContainer.innerHTML = `
+          <div class="trend-indicator" style="color: ${trendColor};">
+            <span class="trend-emoji" style="font-size: 2rem;">${trendEmoji}</span>
+            <div class="trend-text">
+              <div class="trend-status">${stats.performanceTrend.charAt(0).toUpperCase() + stats.performanceTrend.slice(1)}</div>
+              <div class="trend-value">${trendValue > 0 ? '+' : ''}${trendValue}% compared to previous quizzes</div>
+            </div>
+          </div>
+        `;
+      } else {
+        trendContainer.innerHTML = `
+          <div class="trend-placeholder">
+            Take at least 10 quizzes to see your performance trend analysis
+          </div>
+        `;
+      }
+    }
+
+    function displayRecentActivity(sessions) {
+      const container = document.getElementById('recentActivity');
+      
+      if (sessions.length === 0) {
+        container.innerHTML = '<div class="activity-placeholder">No recent activity found</div>';
+        return;
+      }
+
+      const activityHTML = sessions.slice(0, 5).map(session => {
+        const date = new Date(session.timestamp).toLocaleDateString();
+        const time = new Date(session.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+        const activityIcon = session.activity === 'quiz_take' ? '📝' : 
+                            session.activity === 'pdf_view' ? '📄' : '💬';
+        const activityName = session.activity === 'quiz_take' ? 'Quiz' : 
+                           session.activity === 'pdf_view' ? 'PDF Study' : 'Chat Session';
+        
+        return `
+          <div class="activity-item">
+            <div class="activity-icon">${activityIcon}</div>
+            <div class="activity-details">
+              <div class="activity-title">${activityName}: ${session.resourceName}</div>
+              <div class="activity-meta">${date} at ${time} • ${session.duration || 0} minutes</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.innerHTML = activityHTML;
+    }
+
+    function displayQuizHistory(quizzes) {
+      const container = document.getElementById('quizHistory');
+      
+      if (quizzes.length === 0) {
+        container.innerHTML = '<div class="history-placeholder">No quiz history available</div>';
+        return;
+      }
+
+      const historyHTML = quizzes.slice(0, 5).map(quiz => {
+        const date = new Date(quiz.timestamp).toLocaleDateString();
+        const scoreClass = quiz.score >= 80 ? 'excellent' : quiz.score >= 60 ? 'good' : 'needs-improvement';
+        
+        return `
+          <div class="quiz-history-item">
+            <div class="quiz-info">
+              <div class="quiz-name">${quiz.pdfName}</div>
+              <div class="quiz-meta">${date} • ${quiz.correct}/${quiz.total} correct</div>
+            </div>
+            <div class="quiz-score ${scoreClass}">${quiz.score}%</div>
+          </div>
+        `;
+      }).join('');
+
+      container.innerHTML = historyHTML;
+    }
+
+    function calculateAchievements(data) {
+      const stats = data.statistics || {};
+      const achievements = [];
+
+      // Quiz-based achievements
+      if (stats.totalQuizzes >= 1) achievements.push({ name: "First Steps", icon: "🎯", description: "Completed your first quiz" });
+      if (stats.totalQuizzes >= 5) achievements.push({ name: "Getting Started", icon: "📝", description: "Completed 5 quizzes" });
+      if (stats.totalQuizzes >= 10) achievements.push({ name: "Quiz Master", icon: "🏆", description: "Completed 10 quizzes" });
+      if (stats.totalQuizzes >= 25) achievements.push({ name: "Dedicated Learner", icon: "🌟", description: "Completed 25 quizzes" });
+
+      // Score-based achievements
+      if (stats.maxScore >= 90) achievements.push({ name: "Excellence", icon: "💯", description: "Scored 90% or higher" });
+      if (stats.averageScore >= 80) achievements.push({ name: "Consistent Performance", icon: "📈", description: "Maintained 80%+ average" });
+
+      // Study time achievements
+      if (stats.totalStudyHours >= 5) achievements.push({ name: "Time Investment", icon: "⏰", description: "Studied for 5+ hours" });
+      if (stats.totalStudyHours >= 20) achievements.push({ name: "Committed Student", icon: "📚", description: "Studied for 20+ hours" });
+
+      displayAchievements(achievements);
+    }
+
+    function displayAchievements(achievements) {
+      const container = document.getElementById('achievements');
+      
+      if (achievements.length === 0) {
+        container.innerHTML = '<div class="achievements-placeholder">Complete quizzes and study to unlock achievements!</div>';
+        return;
+      }
+
+      const achievementsHTML = achievements.map(achievement => `
+        <div class="achievement-item earned">
+          <div class="achievement-icon">${achievement.icon}</div>
+          <div class="achievement-info">
+            <div class="achievement-name">${achievement.name}</div>
+            <div class="achievement-description">${achievement.description}</div>
+          </div>
+        </div>
+      `).join('');
+
+      container.innerHTML = achievementsHTML;
+    }
+
+    function updateGoalsProgress(stats) {
+      // Weekly goals (simplified calculation)
+      const weeklyQuizzes = Math.min(stats.totalQuizzes || 0, 5);
+      const weeklyStudyHours = Math.min(stats.totalStudyHours || 0, 10);
+      
+      document.getElementById('weeklyQuizzes').textContent = weeklyQuizzes;
+      document.getElementById('weeklyStudyHours').textContent = weeklyStudyHours;
+      
+      const quizProgress = (weeklyQuizzes / 5) * 100;
+      const studyProgress = (weeklyStudyHours / 10) * 100;
+      
+      document.getElementById('weeklyGoalProgress').style.width = quizProgress + '%';
+      document.getElementById('studyTimeGoalProgress').style.width = studyProgress + '%';
+    }
+
+    function getLocalProgress(userId) {
+      // Fallback to localStorage-based progress tracking
+      const quizHistory = JSON.parse(localStorage.getItem('quizHistory') || '[]');
+      const pageViews = JSON.parse(localStorage.getItem('pageViews') || '{}');
+      
+      const userQuizzes = quizHistory.filter(quiz => quiz.userId === userId || !quiz.userId);
+      const totalQuizzes = userQuizzes.length;
+      const avgScore = totalQuizzes > 0 ? 
+        userQuizzes.reduce((sum, quiz) => sum + quiz.score, 0) / totalQuizzes : 0;
+      const bestScore = totalQuizzes > 0 ? 
+        Math.max(...userQuizzes.map(q => q.score)) : 0;
+
+      return {
+        progress: {
+          userId: userId,
+          totalQuizzes: totalQuizzes,
+          averageScore: Math.round(avgScore),
+          bestScore: bestScore,
+          lastActivity: new Date().toISOString()
+        },
+        statistics: {
+          totalQuizzes: totalQuizzes,
+          averageScore: Math.round(avgScore),
+          maxScore: bestScore,
+          totalStudyHours: Object.values(pageViews).reduce((a, b) => a + b, 0) * 0.1 // Rough estimate
+        },
+        recentQuizzes: userQuizzes.slice(-5),
+        recentSessions: []
+      };
+    }
+
+    function showAllQuizzes() {
+      BeyondChats.Utils.showNotification('Feature coming soon: View all quiz details', 'info');
+    }
+
+    function downloadProgress() {
+      if (!userProgress) {
+        BeyondChats.Utils.showNotification('No progress data to download', 'error');
+        return;
+      }
+
+      const reportData = {
+        user: currentUser,
+        generated: new Date().toISOString(),
+        summary: userProgress.statistics,
+        quizHistory: userProgress.recentQuizzes
+      };
+
+      const blob = new Blob([JSON.stringify(reportData, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `progress-report-${currentUser}-${new Date().toISOString().split('T')[0]}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      BeyondChats.Utils.showNotification('Progress report downloaded!', 'success');
     }
   </script>
+
+  <style>
+    /* Additional Progress Dashboard Styles */
+    .user-setup-panel {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border-radius: var(--border-radius);
+      padding: 2rem;
+      margin-bottom: 2rem;
+      box-shadow: var(--shadow-md);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      max-width: 600px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .form-group {
+      margin-bottom: 1.5rem;
+    }
+
+    .form-group label {
+      display: block;
+      margin-bottom: 0.5rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .input-hint {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      margin-top: 0.25rem;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1.5rem;
+      margin-bottom: 2rem;
+    }
+
+    .stat-card {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border-radius: var(--border-radius);
+      padding: 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      box-shadow: var(--shadow-md);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      transition: var(--transition);
+    }
+
+    .stat-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-lg);
+    }
+
+    .stat-icon {
+      font-size: 2.5rem;
+    }
+
+    .stat-number {
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: var(--primary-color);
+    }
+
+    .stat-label {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+    }
+
+    .dashboard-section {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border-radius: var(--border-radius);
+      padding: 2rem;
+      margin-bottom: 2rem;
+      box-shadow: var(--shadow-md);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .dashboard-section h3 {
+      margin-bottom: 1.5rem;
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .trend-indicator {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 1rem;
+      text-align: left;
+    }
+
+    .trend-status {
+      font-size: 1.2rem;
+      font-weight: 600;
+    }
+
+    .trend-value {
+      font-size: 0.9rem;
+      opacity: 0.8;
+    }
+
+    .activity-item, .quiz-history-item {
+      display: flex;
+      align-items: center;
+      padding: 1rem;
+      border-radius: 8px;
+      margin-bottom: 0.75rem;
+      background: var(--secondary-color);
+      border: 1px solid var(--border-color);
+    }
+
+    .activity-icon {
+      font-size: 1.5rem;
+      margin-right: 1rem;
+    }
+
+    .activity-title, .quiz-name {
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .activity-meta, .quiz-meta {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    .quiz-score {
+      margin-left: auto;
+      font-weight: 700;
+      font-size: 1.1rem;
+      padding: 0.25rem 0.75rem;
+      border-radius: 20px;
+    }
+
+    .quiz-score.excellent { background: var(--accent-color); color: white; }
+    .quiz-score.good { background: var(--warning-color); color: white; }
+    .quiz-score.needs-improvement { background: var(--danger-color); color: white; }
+
+    .achievements-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 1rem;
+    }
+
+    .achievement-item {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 1rem;
+      border-radius: 8px;
+      background: var(--secondary-color);
+      border: 1px solid var(--border-color);
+      transition: var(--transition);
+    }
+
+    .achievement-item.earned {
+      background: rgba(16, 185, 129, 0.1);
+      border-color: var(--accent-color);
+    }
+
+    .achievement-icon {
+      font-size: 2rem;
+    }
+
+    .achievement-name {
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .achievement-description {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    .goals-container {
+      display: grid;
+      gap: 1.5rem;
+    }
+
+    .goal-item {
+      padding: 1rem;
+      border-radius: 8px;
+      background: var(--secondary-color);
+      border: 1px solid var(--border-color);
+    }
+
+    .goal-label {
+      font-weight: 600;
+      margin-bottom: 0.75rem;
+      color: var(--text-primary);
+    }
+
+    .progress-bar {
+      background: var(--border-color);
+      height: 8px;
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: 0.5rem;
+    }
+
+    .progress-fill {
+      background: var(--primary-color);
+      height: 100%;
+      transition: width 0.3s ease;
+    }
+
+    .goal-text {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+    }
+
+    .quiz-history-controls {
+      display: flex;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .navigation-section {
+      text-align: center;
+      margin-top: 2rem;
+    }
+
+    @media (max-width: 768px) {
+      .stats-grid {
+        grid-template-columns: 1fr;
+      }
+      
+      .achievement-item,
+      .activity-item,
+      .quiz-history-item {
+        flex-direction: column;
+        text-align: center;
+      }
+      
+      .quiz-history-controls {
+        flex-direction: column;
+      }
+    }
+  </style>
 </body>
 </html>

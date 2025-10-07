@@ -3,124 +3,317 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>📘 Notes / PDF Viewer</title>
-  <style>
-    body { font-family: Arial, sans-serif; margin:0; }
-    header { background:#2f80ed; color:#fff; padding:1rem; text-align:center; }
-    .notes-container { display:flex; height:calc(100vh - 100px); }
-    .left-column { width:28%; border-right:1px solid #ddd; padding:1rem; box-sizing:border-box; }
-    .right-column { flex:1; padding:1rem; box-sizing:border-box; }
-    #pdfList { list-style:none; padding:0; margin:0; max-height:65vh; overflow:auto; }
-    #pdfList li { margin-bottom:0.5rem; }
-    #pdfViewer { width:100%; height:100%; border:1px solid #ccc; }
-    .small { font-size:0.9rem; color:#444; }
-    button { padding:0.5rem 0.75rem; cursor:pointer; }
-    input[type=file] { margin-bottom:0.5rem; }
-  </style>
+  <title>� Notes & PDF Viewer - BeyondChats</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📚</text></svg>">
 </head>
 <body>
   <header>
-    <h1>📘 Notes / PDF Viewer</h1>
-    <p class="small">Upload PDFs and click any file to view it.</p>
+    <h1>📚 Notes & PDF Viewer</h1>
+    <p>Upload, view, and analyze your PDF documents with AI-powered insights</p>
   </header>
 
   <main class="notes-container">
     <!-- Left column -->
     <div class="left-column">
-      <h3>📂 Your PDFs</h3>
+      <h3>📂 Your PDF Library</h3>
 
-      <input type="file" id="pdfUpload" accept="application/pdf"><br>
-      <button id="uploadBtn">Upload</button>
+      <!-- Upload Section -->
+      <div style="margin-bottom: 1.5rem;">
+        <div style="margin-bottom: 0.5rem; font-weight: 600; color: var(--text-secondary);">
+          Upload New Document
+        </div>
+        <input type="file" id="pdfUpload" accept="application/pdf" style="margin-bottom: 0.75rem;">
+        <button id="uploadBtn" class="btn btn-primary" style="width: 100%;">
+          📤 Upload PDF
+        </button>
+        <div id="uploadStatus" style="margin-top: 0.5rem; font-size: 0.85rem;"></div>
+      </div>
 
-      <hr>
-      <ul id="pdfList"><!-- filled by JS --></ul>
+      <hr style="border: none; border-top: 1px solid var(--border-color); margin: 1.5rem 0;">
 
-      <hr>
-      <button onclick="location.href='index.html'">⬅️ Back to Home</button>
+      <!-- PDF List -->
+      <div style="margin-bottom: 1.5rem;">
+        <div style="margin-bottom: 0.75rem; font-weight: 600; color: var(--text-secondary); display: flex; justify-content: space-between; align-items: center;">
+          <span>Documents (<span id="pdfCount">0</span>)</span>
+          <button onclick="refreshPdfList()" style="background: none; border: none; cursor: pointer; font-size: 1.1rem;">🔄</button>
+        </div>
+        <ul id="pdfList">
+          <li style="text-align: center; color: var(--text-secondary); font-style: italic; padding: 2rem 0;">
+            No documents uploaded yet
+          </li>
+        </ul>
+      </div>
+
+      <hr style="border: none; border-top: 1px solid var(--border-color); margin: 1.5rem 0;">
+
+      <!-- Navigation -->
+      <button class="btn btn-secondary" onclick="location.href='index.html'" style="width: 100%;">
+        ⬅️ Back to Home
+      </button>
     </div>
 
     <!-- Right column -->
     <div class="right-column">
-      <iframe id="pdfViewer" src="" frameborder="0"></iframe>
+      <div id="pdfViewerContainer" style="height: 100%; display: flex; flex-direction: column;">
+        <div id="pdfHeader" style="margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border-color); display: none;">
+          <h3 id="currentPdfTitle" style="margin: 0; color: var(--text-primary);"></h3>
+          <div style="display: flex; gap: 1rem; margin-top: 0.75rem; flex-wrap: wrap;">
+            <button class="btn btn-secondary" onclick="downloadCurrentPdf()" style="flex: 1; min-width: 120px;">
+              📥 Download
+            </button>
+            <button class="btn btn-secondary" onclick="generateQuizFromPdf()" style="flex: 1; min-width: 120px;">
+              🧠 Generate Quiz
+            </button>
+            <button class="btn btn-secondary" onclick="chatAboutPdf()" style="flex: 1; min-width: 120px;">
+              💬 Ask AI About This
+            </button>
+          </div>
+        </div>
+        
+        <div id="pdfViewerWrapper" style="flex: 1; position: relative;">
+          <div id="pdfPlaceholder" style="height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--secondary-color); border-radius: 8px; color: var(--text-secondary);">
+            <div style="font-size: 4rem; margin-bottom: 1rem;">📄</div>
+            <h3 style="margin-bottom: 0.5rem;">No PDF Selected</h3>
+            <p style="text-align: center; max-width: 300px; line-height: 1.5;">
+              Upload a PDF document or select one from your library to view it here.
+            </p>
+          </div>
+          <iframe id="pdfViewer" style="width: 100%; height: 100%; border: none; border-radius: 8px; display: none;"></iframe>
+        </div>
+      </div>
     </div>
   </main>
 
   <script>
-    // Adjust if your backend uses a different host/port
+    // Configuration
     const BASE_URL = "http://localhost:8080";
+    let currentPdfName = null;
 
-    // DOM refs
+    // DOM elements
     const pdfListEl = document.getElementById('pdfList');
     const pdfViewer = document.getElementById('pdfViewer');
+    const pdfPlaceholder = document.getElementById('pdfPlaceholder');
+    const pdfHeader = document.getElementById('pdfHeader');
+    const currentPdfTitle = document.getElementById('currentPdfTitle');
+    const pdfCount = document.getElementById('pdfCount');
     const uploadInput = document.getElementById('pdfUpload');
     const uploadBtn = document.getElementById('uploadBtn');
+    const uploadStatus = document.getElementById('uploadStatus');
+
+    // Initialize on page load
+    window.addEventListener('load', () => {
+      refreshPdfList();
+    });
+
+    // Show upload status
+    function showUploadStatus(message, isError = false) {
+      uploadStatus.innerHTML = `
+        <div style="color: ${isError ? 'var(--danger-color)' : 'var(--accent-color)'}; font-weight: 500;">
+          ${isError ? '❌' : '✅'} ${message}
+        </div>
+      `;
+      setTimeout(() => {
+        uploadStatus.innerHTML = '';
+      }, 3000);
+    }
 
     // Fetch available PDFs from backend
     async function getPdfs() {
       try {
         const res = await fetch(`${BASE_URL}/api/pdfs`);
-        if (!res.ok) throw new Error('Failed to fetch PDF list');
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+        }
         const pdfs = await res.json();
-        renderPdfList(pdfs);
+        return pdfs;
       } catch (err) {
-        console.error(err);
-        pdfListEl.innerHTML = '<li style="color:crimson">Could not load PDFs (see console)</li>';
+        console.error('Error fetching PDFs:', err);
+        showUploadStatus('Failed to load PDF list. Check if backend is running.', true);
+        return [];
       }
     }
 
-    // Render list and wire click handlers
+    // Refresh PDF list
+    async function refreshPdfList() {
+      const pdfs = await getPdfs();
+      renderPdfList(pdfs);
+    }
+
+    // Render PDF list with enhanced UI
     function renderPdfList(pdfs) {
       pdfListEl.innerHTML = '';
+      pdfCount.textContent = pdfs.length;
+      
       if (!pdfs || pdfs.length === 0) {
-        pdfListEl.innerHTML = '<li class="small">No PDFs uploaded yet.</li>';
-        pdfViewer.src = '';
+        pdfListEl.innerHTML = `
+          <li style="text-align: center; color: var(--text-secondary); font-style: italic; padding: 2rem 0;">
+            No documents uploaded yet
+          </li>
+        `;
         return;
       }
-      pdfs.forEach(name => {
+
+      pdfs.forEach((name, index) => {
         const li = document.createElement('li');
-        // build safe URL — IMPORTANT: do NOT include any local file path here
+        li.style.position = 'relative';
+        
         const url = `${BASE_URL}/pdfs/${encodeURIComponent(name)}`;
-        li.innerHTML = `<button data-url="${url}" style="width:100%; text-align:left;">${name}</button>`;
-        li.querySelector('button').addEventListener('click', () => viewPDF(url));
+        const isActive = currentPdfName === name;
+        
+        li.innerHTML = `
+          <div style="display: flex; align-items: center; gap: 0.75rem; ${isActive ? 'background: rgba(99, 102, 241, 0.1); border-color: var(--primary-color);' : ''}">
+            <div style="font-size: 1.2rem;">📄</div>
+            <div style="flex: 1; min-width: 0;">
+              <div style="font-weight: 500; color: var(--text-primary); truncate: ellipsis; overflow: hidden; white-space: nowrap;">
+                ${name}
+              </div>
+              <div style="font-size: 0.8rem; color: var(--text-secondary);">
+                Document ${index + 1}
+              </div>
+            </div>
+            <button onclick="viewPDF('${url}', '${name}')" style="background: none; border: none; cursor: pointer; padding: 0.25rem; border-radius: 4px; color: var(--primary-color);" title="View PDF">
+              👁️
+            </button>
+          </div>
+        `;
+        
+        // Make entire item clickable
+        li.addEventListener('click', (e) => {
+          if (e.target.tagName !== 'BUTTON') {
+            viewPDF(url, name);
+          }
+        });
+        
         pdfListEl.appendChild(li);
       });
-      // Optionally auto-open the first PDF
-      // viewPDF(`${BASE_URL}/pdfs/${encodeURIComponent(pdfs[0])}`);
     }
 
-    // Show PDF in iframe
-    function viewPDF(url) {
-      // debug helper: open network tab if it fails
+    // View PDF with enhanced UI
+    function viewPDF(url, name) {
+      currentPdfName = name;
+      currentPdfTitle.textContent = name;
+      
+      // Show PDF viewer and header
+      pdfPlaceholder.style.display = 'none';
+      pdfViewer.style.display = 'block';
+      pdfHeader.style.display = 'block';
+      
+      // Load PDF
       pdfViewer.src = url;
+      
+      console.log(`Viewing PDF: ${name}`);
     }
 
-    // Upload handler
+    // Additional PDF actions
+    function downloadCurrentPdf() {
+      if (!currentPdfName) {
+        showUploadStatus('No PDF selected for download', true);
+        return;
+      }
+      
+      const url = `${BASE_URL}/pdfs/${encodeURIComponent(currentPdfName)}`;
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = currentPdfName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      
+      showUploadStatus(`Downloaded: ${currentPdfName}`);
+    }
+
+    function generateQuizFromPdf() {
+      if (!currentPdfName) {
+        showUploadStatus('No PDF selected for quiz generation', true);
+        return;
+      }
+      
+      // Store selected PDF for quiz generation
+      localStorage.setItem('selectedPdfForQuiz', currentPdfName);
+      window.location.href = 'quiz.html';
+    }
+
+    function chatAboutPdf() {
+      if (!currentPdfName) {
+        showUploadStatus('No PDF selected for chat', true);
+        return;
+      }
+      
+      // Store selected PDF for chatbot context
+      localStorage.setItem('selectedPdfForChat', currentPdfName);
+      window.location.href = 'chatbot.html';
+    }
+
+    // Enhanced upload handler
     uploadBtn.addEventListener('click', async () => {
       const file = uploadInput.files[0];
-      if (!file) { alert('Choose a PDF first'); return; }
-      if (file.type !== 'application/pdf') { alert('Only PDF allowed'); return; }
+      if (!file) {
+        showUploadStatus('Please select a PDF file first', true);
+        return;
+      }
 
-      const fd = new FormData();
-      fd.append('file', file);
+      if (file.type !== 'application/pdf') {
+        showUploadStatus('Please select a valid PDF file', true);
+        return;
+      }
+
+      if (file.size > 50 * 1024 * 1024) { // 50MB limit
+        showUploadStatus('File size must be less than 50MB', true);
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('file', file);
+
+      // Show uploading state
+      uploadBtn.disabled = true;
+      uploadBtn.textContent = '📤 Uploading...';
+      showUploadStatus('Uploading your PDF document...');
 
       try {
         const res = await fetch(`${BASE_URL}/api/pdfs/upload`, {
           method: 'POST',
-          body: fd
+          body: formData
         });
-        if (!res.ok) throw new Error('Upload failed');
-        // refresh list
-        await getPdfs();
+
+        if (!res.ok) {
+          const errorText = await res.text();
+          throw new Error(`Upload failed (${res.status}): ${errorText}`);
+        }
+
+        showUploadStatus(`Successfully uploaded: ${file.name}`);
         uploadInput.value = '';
-        alert('Upload successful');
+        
+        // Refresh the list and auto-select the uploaded PDF
+        await refreshPdfList();
+        
+        // Auto-open the uploaded PDF
+        setTimeout(() => {
+          const pdfUrl = `${BASE_URL}/pdfs/${encodeURIComponent(file.name)}`;
+          viewPDF(pdfUrl, file.name);
+        }, 500);
+
       } catch (err) {
-        console.error(err);
-        alert('Upload failed — check console');
+        console.error('Upload error:', err);
+        showUploadStatus(`Upload failed: ${err.message}`, true);
+      } finally {
+        uploadBtn.disabled = false;
+        uploadBtn.textContent = '📤 Upload PDF';
       }
     });
 
-    // init
-    getPdfs();
+    // Handle file selection
+    uploadInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        uploadBtn.style.background = 'var(--accent-color)';
+        uploadBtn.textContent = `📤 Upload "${file.name.length > 20 ? file.name.substring(0, 20) + '...' : file.name}"`;
+      } else {
+        uploadBtn.style.background = 'var(--primary-color)';
+        uploadBtn.textContent = '📤 Upload PDF';
+      }
+    });
   </script>
 </body>
 </html>

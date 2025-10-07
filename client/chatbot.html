@@ -2,35 +2,163 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Chatbot</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Study Assistant - BeyondChats</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💬</text></svg>">
 </head>
 <body>
   <header>
-    <h1>💬 Chatbot</h1>
+    <h1>🤖 AI Study Assistant</h1>
+    <p>Get instant help, explanations, and study guidance from your personal AI tutor</p>
   </header>
 
   <main class="content">
-    <input type="text" id="question" placeholder="Ask something..." style="width:80%">
-    <button onclick="askChatbot()">Ask</button>
-    <div id="chatOutput"></div>
-    <button onclick="location.href='index.html'">⬅️ Back to Home</button>
+    <div class="chat-container">
+      <div class="chat-messages" id="chatMessages">
+        <div class="message ai">
+          <div>👋 Hi! I'm your AI study assistant. I can help you with:</div>
+          <ul style="margin: 0.5rem 0; padding-left: 1.2rem;">
+            <li>Explaining complex concepts</li>
+            <li>Answering questions about your study materials</li>
+            <li>Providing practice problems</li>
+            <li>Study tips and strategies</li>
+          </ul>
+          <div>What would you like to learn about today?</div>
+        </div>
+      </div>
+      
+      <div class="chat-input-container">
+        <input 
+          type="text" 
+          id="questionInput" 
+          class="chat-input"
+          placeholder="Type your question here... (e.g., Explain photosynthesis or Help me with calculus)" 
+          onkeypress="handleKeyPress(event)"
+        >
+        <button class="send-btn" id="sendBtn" onclick="askChatbot()">
+          <span id="sendBtnText">Send</span>
+        </button>
+      </div>
+    </div>
+
+    <div style="text-align: center; margin-top: 2rem;">
+      <button class="btn btn-secondary" onclick="location.href='index.html'">
+        ⬅️ Back to Home
+      </button>
+    </div>
   </main>
 
   <script>
-    async function askChatbot() {
-      const question = document.getElementById("question").value;
-      const res = await fetch("http://localhost:8080/api/chatbot/ask", {
-        method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({question})
-      });
-      const data = await res.json();
-      const output = document.getElementById("chatOutput");
-      output.innerHTML += `<p><strong>You:</strong> ${question}</p>`;
-      output.innerHTML += `<p><strong>AI:</strong> ${data.answer}</p>`;
-      document.getElementById("question").value = "";
+    const chatMessages = document.getElementById('chatMessages');
+    const questionInput = document.getElementById('questionInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const sendBtnText = document.getElementById('sendBtnText');
+
+    // Focus on input when page loads
+    window.addEventListener('load', () => {
+      questionInput.focus();
+    });
+
+    function handleKeyPress(event) {
+      if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        askChatbot();
+      }
     }
+
+    function addMessage(content, isUser = false) {
+      const messageDiv = document.createElement('div');
+      messageDiv.className = `message ${isUser ? 'user' : 'ai'}`;
+      messageDiv.innerHTML = content;
+      chatMessages.appendChild(messageDiv);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    function showLoading() {
+      const loadingDiv = document.createElement('div');
+      loadingDiv.className = 'message ai';
+      loadingDiv.id = 'loadingMessage';
+      loadingDiv.innerHTML = `
+        <div class="loading">
+          <span></span>
+          <span></span>
+          <span></span>
+        </div>
+        <span style="margin-left: 0.5rem;">AI is thinking...</span>
+      `;
+      chatMessages.appendChild(loadingDiv);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    function removeLoading() {
+      const loadingMsg = document.getElementById('loadingMessage');
+      if (loadingMsg) {
+        loadingMsg.remove();
+      }
+    }
+
+    async function askChatbot() {
+      const question = questionInput.value.trim();
+      if (!question) return;
+
+      // Disable input and button
+      questionInput.disabled = true;
+      sendBtn.disabled = true;
+      sendBtnText.textContent = 'Sending...';
+
+      // Add user message
+      addMessage(question, true);
+      questionInput.value = '';
+
+      // Show loading animation
+      showLoading();
+
+        try {
+          // Use backend manager for API calls
+          const data = await window.backendManager.askChatbot(question);
+          removeLoading();
+          
+          // Format the AI response
+          const formattedAnswer = data.answer.replace(/\n/g, '<br>');
+          addMessage(formattedAnswer);      } catch (error) {
+        removeLoading();
+        console.error('Error:', error);
+        
+        // Show fallback message if API fails
+        const fallbackResponse = `
+          <div style="color: #ef4444;">
+            ❌ Sorry, I'm having trouble connecting to the AI service right now. 
+          </div>
+          <div style="margin-top: 0.5rem;">
+            <strong>Here are some study tips while we work on fixing this:</strong>
+          </div>
+          <ul style="margin: 0.5rem 0; padding-left: 1.2rem;">
+            <li>Break down complex topics into smaller parts</li>
+            <li>Use active recall by testing yourself</li>
+            <li>Create mind maps to visualize connections</li>
+            <li>Teach the concept to someone else</li>
+          </ul>
+          <div style="font-size: 0.9rem; opacity: 0.8;">
+            Please try again in a moment or check your internet connection.
+          </div>
+        `;
+        addMessage(fallbackResponse);
+      } finally {
+        // Re-enable input and button
+        questionInput.disabled = false;
+        sendBtn.disabled = false;
+        sendBtnText.textContent = 'Send';
+        questionInput.focus();
+      }
+    }
+
+    // Auto-resize chat input
+    questionInput.addEventListener('input', function() {
+      this.style.height = 'auto';
+      this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+    });
   </script>
+  <script src="backend-manager.js"></script>
 </body>
 </html>

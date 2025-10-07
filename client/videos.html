@@ -2,32 +2,820 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Video Recommendations</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🎥 Video Library - BeyondChats</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎥</text></svg>">
 </head>
 <body>
   <header>
-    <h1>🎥 Video Recommendations</h1>
+    <h1>🎥 Educational Video Library</h1>
+    <p>Discover curated educational content tailored to enhance your learning experience</p>
   </header>
 
   <main class="content">
-    <ul id="videoList"></ul>
-    <button onclick="location.href='index.html'">⬅️ Back to Home</button>
+    <!-- Filter and Search Section -->
+    <div class="video-controls-panel">
+      <div class="search-section">
+        <h3>🔍 Find Videos</h3>
+        <input type="text" id="searchInput" placeholder="Search videos by topic, title, or keyword..." />
+      </div>
+      
+      <div class="filter-section">
+        <h3>📂 Browse Categories</h3>
+        <div class="category-filters">
+          <button class="filter-btn active" data-category="all">All Videos</button>
+          <button class="filter-btn" data-category="programming">Programming</button>
+          <button class="filter-btn" data-category="science">Science</button>
+          <button class="filter-btn" data-category="mathematics">Mathematics</button>
+          <button class="filter-btn" data-category="language">Languages</button>
+          <button class="filter-btn" data-category="business">Business</button>
+          <button class="filter-btn" data-category="design">Design</button>
+        </div>
+      </div>
+      
+      <div class="sort-section">
+        <label for="sortSelect">Sort by:</label>
+        <select id="sortSelect">
+          <option value="recommended">Recommended</option>
+          <option value="duration">Duration</option>
+          <option value="difficulty">Difficulty</option>
+          <option value="newest">Newest First</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Video Grid -->
+    <div class="videos-grid" id="videosGrid">
+      <!-- Videos will be populated by JavaScript -->
+    </div>
+
+    <!-- Load More Section -->
+    <div class="load-more-section">
+      <button id="loadMoreBtn" class="btn btn-secondary" onclick="loadMoreVideos()">
+        📺 Load More Videos
+      </button>
+    </div>
+
+    <!-- Navigation -->
+    <div class="navigation-section">
+      <button class="btn btn-secondary" onclick="location.href='index.html'">
+        ⬅️ Back to Home
+      </button>
+    </div>
   </main>
 
   <script>
-    const videos = [
-      {title: "Java Tutorial", url: "https://www.youtube.com/watch?v=grEKMHGYyns"},
-      {title: "Spring Boot Basics", url: "https://www.youtube.com/watch?v=vtPkZShrvXQ"},
-      {title: "Machine Learning Crash Course", url: "https://www.youtube.com/watch?v=Gv9_4yMHFhI"}
+    // Comprehensive video database
+    const videoDatabase = [
+      // Programming
+      {
+        id: 1,
+        title: "Complete JavaScript Course for Beginners",
+        url: "https://www.youtube.com/watch?v=PkZNo7MFNFg",
+        thumbnail: "https://img.youtube.com/vi/PkZNo7MFNFg/maxresdefault.jpg",
+        category: "programming",
+        difficulty: "beginner",
+        duration: "3:28:00",
+        description: "Learn JavaScript from scratch with practical examples and projects",
+        tags: ["javascript", "web development", "programming", "beginner"],
+        rating: 4.8,
+        views: "2.1M"
+      },
+      {
+        id: 2,
+        title: "Python Tutorial - Python Full Course for Beginners",
+        url: "https://www.youtube.com/watch?v=_uQrJ0TkZlc",
+        thumbnail: "https://img.youtube.com/vi/_uQrJ0TkZlc/maxresdefault.jpg",
+        category: "programming",
+        difficulty: "beginner",
+        duration: "6:14:00",
+        description: "Complete Python tutorial covering all fundamentals and advanced concepts",
+        tags: ["python", "programming", "data science", "beginner"],
+        rating: 4.9,
+        views: "15.2M"
+      },
+      {
+        id: 3,
+        title: "React JS Full Course 2024",
+        url: "https://www.youtube.com/watch?v=bMknfKXIFA8",
+        thumbnail: "https://img.youtube.com/vi/bMknfKXIFA8/maxresdefault.jpg",
+        category: "programming",
+        difficulty: "intermediate",
+        duration: "11:56:00",
+        description: "Master React.js with this comprehensive course including hooks, context, and more",
+        tags: ["react", "javascript", "web development", "frontend"],
+        rating: 4.7,
+        views: "890K"
+      },
+      {
+        id: 4,
+        title: "Java Programming for Beginners",
+        url: "https://www.youtube.com/watch?v=grEKMHGYyns",
+        thumbnail: "https://img.youtube.com/vi/grEKMHGYyns/maxresdefault.jpg",
+        category: "programming",
+        difficulty: "beginner",
+        duration: "2:30:00",
+        description: "Learn Java programming fundamentals with hands-on examples",
+        tags: ["java", "programming", "object-oriented", "beginner"],
+        rating: 4.6,
+        views: "5.4M"
+      },
+      {
+        id: 5,
+        title: "Spring Boot Tutorial for Beginners",
+        url: "https://www.youtube.com/watch?v=vtPkZShrvXQ",
+        thumbnail: "https://img.youtube.com/vi/vtPkZShrvXQ/maxresdefault.jpg",
+        category: "programming",
+        difficulty: "intermediate",
+        duration: "2:15:00",
+        description: "Build modern web applications with Spring Boot framework",
+        tags: ["spring boot", "java", "web development", "backend"],
+        rating: 4.5,
+        views: "1.2M"
+      },
+
+      // Science
+      {
+        id: 6,
+        title: "Physics - Introduction to Mechanics",
+        url: "https://www.youtube.com/watch?v=ZM8ECpBuQYE",
+        thumbnail: "https://img.youtube.com/vi/ZM8ECpBuQYE/maxresdefault.jpg",
+        category: "science",
+        difficulty: "beginner",
+        duration: "1:45:00",
+        description: "Fundamental concepts of classical mechanics explained with visual examples",
+        tags: ["physics", "mechanics", "science", "education"],
+        rating: 4.8,
+        views: "2.8M"
+      },
+      {
+        id: 7,
+        title: "Chemistry Basics - Atomic Structure",
+        url: "https://www.youtube.com/watch?v=O5y3Ggzxx3A",
+        thumbnail: "https://img.youtube.com/vi/O5y3Ggzxx3A/maxresdefault.jpg",
+        category: "science",
+        difficulty: "beginner",
+        duration: "52:30",
+        description: "Understanding atoms, electrons, and chemical bonding",
+        tags: ["chemistry", "atoms", "science", "education"],
+        rating: 4.7,
+        views: "1.6M"
+      },
+      {
+        id: 8,
+        title: "Biology - Cell Structure and Function",
+        url: "https://www.youtube.com/watch?v=URUJD5NEXC8",
+        thumbnail: "https://img.youtube.com/vi/URUJD5NEXC8/maxresdefault.jpg",
+        category: "science",
+        difficulty: "intermediate",
+        duration: "1:20:00",
+        description: "Explore the intricate world of cellular biology and life processes",
+        tags: ["biology", "cells", "life science", "education"],
+        rating: 4.9,
+        views: "3.2M"
+      },
+
+      // Mathematics
+      {
+        id: 9,
+        title: "Calculus - Limits and Derivatives",
+        url: "https://www.youtube.com/watch?v=WUvTyaaNkzM",
+        thumbnail: "https://img.youtube.com/vi/WUvTyaaNkzM/maxresdefault.jpg",
+        category: "mathematics",
+        difficulty: "intermediate",
+        duration: "2:18:00",
+        description: "Master the fundamentals of differential calculus",
+        tags: ["calculus", "mathematics", "derivatives", "limits"],
+        rating: 4.8,
+        views: "1.9M"
+      },
+      {
+        id: 10,
+        title: "Statistics for Beginners",
+        url: "https://www.youtube.com/watch?v=xxpc-HPKN28",
+        thumbnail: "https://img.youtube.com/vi/xxpc-HPKN28/maxresdefault.jpg",
+        category: "mathematics",
+        difficulty: "beginner",
+        duration: "1:35:00",
+        description: "Learn statistical concepts and data analysis techniques",
+        tags: ["statistics", "data analysis", "mathematics", "probability"],
+        rating: 4.6,
+        views: "850K"
+      },
+
+      // Language Learning
+      {
+        id: 11,
+        title: "English Grammar Complete Course",
+        url: "https://www.youtube.com/watch?v=8gJWo7HDBpA",
+        thumbnail: "https://img.youtube.com/vi/8gJWo7HDBpA/maxresdefault.jpg",
+        category: "language",
+        difficulty: "beginner",
+        duration: "3:45:00",
+        description: "Comprehensive English grammar lessons for all levels",
+        tags: ["english", "grammar", "language", "communication"],
+        rating: 4.7,
+        views: "4.3M"
+      },
+      {
+        id: 12,
+        title: "Spanish for Beginners - Complete Course",
+        url: "https://www.youtube.com/watch?v=DAp_v7EH9AA",
+        thumbnail: "https://img.youtube.com/vi/DAp_v7EH9AA/maxresdefault.jpg",
+        category: "language",
+        difficulty: "beginner",
+        duration: "2:55:00",
+        description: "Learn Spanish from zero to conversational level",
+        tags: ["spanish", "language learning", "conversation", "beginner"],
+        rating: 4.5,
+        views: "2.7M"
+      },
+
+      // Business & Economics
+      {
+        id: 13,
+        title: "Introduction to Economics",
+        url: "https://www.youtube.com/watch?v=3ez10ADR_gM",
+        thumbnail: "https://img.youtube.com/vi/3ez10ADR_gM/maxresdefault.jpg",
+        category: "business",
+        difficulty: "beginner",
+        duration: "1:58:00",
+        description: "Basic economic principles and market dynamics explained",
+        tags: ["economics", "business", "markets", "finance"],
+        rating: 4.4,
+        views: "1.1M"
+      },
+      {
+        id: 14,
+        title: "Digital Marketing Complete Course",
+        url: "https://www.youtube.com/watch?v=nU-IIXBWlS4",
+        thumbnail: "https://img.youtube.com/vi/nU-IIXBWlS4/maxresdefault.jpg",
+        category: "business",
+        difficulty: "intermediate",
+        duration: "4:28:00",
+        description: "Master digital marketing strategies and tools",
+        tags: ["marketing", "digital", "business", "social media"],
+        rating: 4.6,
+        views: "980K"
+      },
+
+      // Design
+      {
+        id: 15,
+        title: "Graphic Design Fundamentals",
+        url: "https://www.youtube.com/watch?v=YqQx75OPRa0",
+        thumbnail: "https://img.youtube.com/vi/YqQx75OPRa0/maxresdefault.jpg",
+        category: "design",
+        difficulty: "beginner",
+        duration: "2:12:00",
+        description: "Learn the principles of effective graphic design",
+        tags: ["design", "graphics", "visual", "creativity"],
+        rating: 4.7,
+        views: "1.8M"
+      },
+      {
+        id: 16,
+        title: "UI/UX Design Complete Course",
+        url: "https://www.youtube.com/watch?v=c9Wg6Cb_YlU",
+        thumbnail: "https://img.youtube.com/vi/c9Wg6Cb_YlU/maxresdefault.jpg",
+        category: "design",
+        difficulty: "intermediate",
+        duration: "5:45:00",
+        description: "Master user interface and user experience design",
+        tags: ["ui", "ux", "design", "user experience"],
+        rating: 4.8,
+        views: "760K"
+      }
     ];
 
-    const ul = document.getElementById("videoList");
-    videos.forEach(v => {
-      const li = document.createElement("li");
-      li.innerHTML = `<a href="${v.url}" target="_blank">${v.title}</a>`;
-      ul.appendChild(li);
+    let currentVideos = [];
+    let displayedCount = 0;
+    const videosPerLoad = 8;
+
+    // Initialize page
+    window.addEventListener('load', () => {
+      currentVideos = [...videoDatabase];
+      renderVideos();
+      setupEventListeners();
     });
+
+    function setupEventListeners() {
+      // Search functionality
+      const searchInput = document.getElementById('searchInput');
+      searchInput.addEventListener('input', debounce(handleSearch, 300));
+
+      // Category filters
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          handleCategoryFilter(e.target.dataset.category);
+          
+          // Update active state
+          document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+          e.target.classList.add('active');
+        });
+      });
+
+      // Sort functionality
+      document.getElementById('sortSelect').addEventListener('change', handleSort);
+    }
+
+    function debounce(func, wait) {
+      let timeout;
+      return function executedFunction(...args) {
+        const later = () => {
+          clearTimeout(timeout);
+          func(...args);
+        };
+        clearTimeout(timeout);
+        timeout = setTimeout(later, wait);
+      };
+    }
+
+    function handleSearch(e) {
+      const searchTerm = e.target.value.toLowerCase();
+      
+      currentVideos = videoDatabase.filter(video => 
+        video.title.toLowerCase().includes(searchTerm) ||
+        video.description.toLowerCase().includes(searchTerm) ||
+        video.tags.some(tag => tag.toLowerCase().includes(searchTerm))
+      );
+      
+      displayedCount = 0;
+      renderVideos();
+    }
+
+    function handleCategoryFilter(category) {
+      if (category === 'all') {
+        currentVideos = [...videoDatabase];
+      } else {
+        currentVideos = videoDatabase.filter(video => video.category === category);
+      }
+      
+      displayedCount = 0;
+      renderVideos();
+    }
+
+    function handleSort(e) {
+      const sortBy = e.target.value;
+      
+      switch (sortBy) {
+        case 'duration':
+          currentVideos.sort((a, b) => {
+            const aDuration = parseDuration(a.duration);
+            const bDuration = parseDuration(b.duration);
+            return aDuration - bDuration;
+          });
+          break;
+        case 'difficulty':
+          const difficultyOrder = { 'beginner': 1, 'intermediate': 2, 'advanced': 3 };
+          currentVideos.sort((a, b) => difficultyOrder[a.difficulty] - difficultyOrder[b.difficulty]);
+          break;
+        case 'newest':
+          currentVideos.sort((a, b) => b.id - a.id);
+          break;
+        default: // recommended
+          currentVideos.sort((a, b) => b.rating - a.rating);
+      }
+      
+      displayedCount = 0;
+      renderVideos();
+    }
+
+    function parseDuration(duration) {
+      const parts = duration.split(':').map(Number);
+      if (parts.length === 3) {
+        return parts[0] * 3600 + parts[1] * 60 + parts[2];
+      } else if (parts.length === 2) {
+        return parts[0] * 60 + parts[1];
+      }
+      return parts[0];
+    }
+
+    function renderVideos() {
+      const grid = document.getElementById('videosGrid');
+      
+      if (displayedCount === 0) {
+        grid.innerHTML = '';
+      }
+      
+      if (currentVideos.length === 0) {
+        grid.innerHTML = `
+          <div class="no-videos-message">
+            <div style="font-size: 4rem; margin-bottom: 1rem;">🔍</div>
+            <h3>No videos found</h3>
+            <p>Try adjusting your search terms or filters</p>
+          </div>
+        `;
+        document.getElementById('loadMoreBtn').style.display = 'none';
+        return;
+      }
+
+      const videosToShow = currentVideos.slice(displayedCount, displayedCount + videosPerLoad);
+      
+      videosToShow.forEach(video => {
+        const videoCard = createVideoCard(video);
+        grid.appendChild(videoCard);
+      });
+
+      displayedCount += videosToShow.length;
+      
+      // Show/hide load more button
+      const loadMoreBtn = document.getElementById('loadMoreBtn');
+      if (displayedCount >= currentVideos.length) {
+        loadMoreBtn.style.display = 'none';
+      } else {
+        loadMoreBtn.style.display = 'block';
+        loadMoreBtn.textContent = `📺 Load More Videos (${currentVideos.length - displayedCount} remaining)`;
+      }
+    }
+
+    function createVideoCard(video) {
+      const card = document.createElement('div');
+      card.className = 'video-card';
+      
+      const difficultyColor = {
+        'beginner': '#10b981',
+        'intermediate': '#f59e0b', 
+        'advanced': '#ef4444'
+      };
+
+      card.innerHTML = `
+        <div class="video-thumbnail" onclick="openVideo('${video.url}', '${video.title}')">
+          <img src="${video.thumbnail}" alt="${video.title}" loading="lazy" 
+               onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 320 180%22><rect width=%22320%22 height=%22180%22 fill=%22%23f3f4f6%22/><text x=%22160%22 y=%2290%22 text-anchor=%22middle%22 fill=%22%236b7280%22 font-size=%2218%22>🎥</text></svg>'">
+          <div class="video-overlay">
+            <div class="play-button">▶️</div>
+            <div class="video-duration">${video.duration}</div>
+          </div>
+        </div>
+        
+        <div class="video-info">
+          <h3 class="video-title" title="${video.title}">${video.title}</h3>
+          <p class="video-description">${video.description}</p>
+          
+          <div class="video-meta">
+            <div class="video-stats">
+              <span class="difficulty-badge" style="background: ${difficultyColor[video.difficulty]};">
+                ${video.difficulty.charAt(0).toUpperCase() + video.difficulty.slice(1)}
+              </span>
+              <span class="rating">⭐ ${video.rating}</span>
+              <span class="views">👁️ ${video.views}</span>
+            </div>
+            
+            <div class="video-actions">
+              <button class="action-btn" onclick="saveVideo(${video.id})" title="Save for later">
+                💾
+              </button>
+              <button class="action-btn" onclick="shareVideo('${video.url}', '${video.title}')" title="Share video">
+                📤
+              </button>
+            </div>
+          </div>
+          
+          <div class="video-tags">
+            ${video.tags.map(tag => `<span class="tag">${tag}</span>`).join('')}
+          </div>
+        </div>
+      `;
+
+      return card;
+    }
+
+    function loadMoreVideos() {
+      renderVideos();
+    }
+
+    function openVideo(url, title) {
+      // Track video view
+      recordStudySession('video_watch', title);
+      
+      // Open video in new tab
+      window.open(url, '_blank');
+      
+      BeyondChats.Utils.showNotification(`Opening: ${title}`, 'info');
+    }
+
+    function saveVideo(videoId) {
+      const savedVideos = JSON.parse(localStorage.getItem('savedVideos') || '[]');
+      
+      if (!savedVideos.includes(videoId)) {
+        savedVideos.push(videoId);
+        localStorage.setItem('savedVideos', JSON.stringify(savedVideos));
+        BeyondChats.Utils.showNotification('Video saved for later!', 'success');
+      } else {
+        BeyondChats.Utils.showNotification('Video already in your saved list', 'info');
+      }
+    }
+
+    function shareVideo(url, title) {
+      if (navigator.share) {
+        navigator.share({
+          title: title,
+          text: `Check out this educational video: ${title}`,
+          url: url
+        });
+      } else {
+        // Fallback to clipboard
+        navigator.clipboard.writeText(`${title} - ${url}`).then(() => {
+          BeyondChats.Utils.showNotification('Video link copied to clipboard!', 'success');
+        });
+      }
+    }
+
+    function recordStudySession(activity, resourceName) {
+      // Record study session for analytics
+      if (typeof BeyondChats !== 'undefined' && BeyondChats.API) {
+        const userId = localStorage.getItem('currentUser') || 'anonymous';
+        BeyondChats.API.request('/api/progress/study-session', {
+          method: 'POST',
+          body: JSON.stringify({
+            userId: userId,
+            activity: activity,
+            resourceName: resourceName,
+            duration: 0 // Will be updated when video ends
+          })
+        }).catch(err => console.log('Analytics recording failed:', err));
+      }
+    }
+  </script>
+
+  <style>
+    /* Video Library Styles */
+    .video-controls-panel {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border-radius: var(--border-radius);
+      padding: 2rem;
+      margin-bottom: 2rem;
+      box-shadow: var(--shadow-md);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .video-controls-panel h3 {
+      margin-bottom: 1rem;
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .search-section {
+      margin-bottom: 2rem;
+    }
+
+    .search-section input {
+      width: 100%;
+      max-width: 500px;
+    }
+
+    .filter-section {
+      margin-bottom: 2rem;
+    }
+
+    .category-filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+
+    .filter-btn {
+      padding: 0.5rem 1rem;
+      border: 2px solid var(--border-color);
+      background: white;
+      border-radius: 25px;
+      cursor: pointer;
+      transition: var(--transition);
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+
+    .filter-btn:hover {
+      border-color: var(--primary-color);
+      background: rgba(99, 102, 241, 0.05);
+    }
+
+    .filter-btn.active {
+      background: var(--primary-color);
+      color: white;
+      border-color: var(--primary-color);
+    }
+
+    .sort-section {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .sort-section label {
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .videos-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 2rem;
+      margin-bottom: 3rem;
+    }
+
+    .video-card {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border-radius: var(--border-radius);
+      overflow: hidden;
+      box-shadow: var(--shadow-md);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      transition: var(--transition);
+    }
+
+    .video-card:hover {
+      transform: translateY(-4px);
+      box-shadow: var(--shadow-lg);
+    }
+
+    .video-thumbnail {
+      position: relative;
+      width: 100%;
+      height: 180px;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .video-thumbnail img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: var(--transition);
+    }
+
+    .video-thumbnail:hover img {
+      transform: scale(1.05);
+    }
+
+    .video-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transition: var(--transition);
+    }
+
+    .video-thumbnail:hover .video-overlay {
+      opacity: 1;
+    }
+
+    .play-button {
+      font-size: 3rem;
+      color: white;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+    }
+
+    .video-duration {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      background: rgba(0, 0, 0, 0.8);
+      color: white;
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      font-size: 0.8rem;
+      font-weight: 500;
+    }
+
+    .video-info {
+      padding: 1.5rem;
+    }
+
+    .video-title {
+      margin-bottom: 0.75rem;
+      color: var(--text-primary);
+      font-weight: 600;
+      line-height: 1.3;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .video-description {
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+      line-height: 1.4;
+      margin-bottom: 1rem;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .video-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+
+    .video-stats {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .difficulty-badge {
+      padding: 0.25rem 0.75rem;
+      border-radius: 12px;
+      color: white;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .rating, .views {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+    }
+
+    .video-actions {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    .action-btn {
+      background: none;
+      border: 1px solid var(--border-color);
+      padding: 0.5rem;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: var(--transition);
+      font-size: 1rem;
+    }
+
+    .action-btn:hover {
+      background: var(--secondary-color);
+      border-color: var(--primary-color);
+    }
+
+    .video-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .tag {
+      background: var(--secondary-color);
+      color: var(--text-secondary);
+      padding: 0.25rem 0.5rem;
+      border-radius: 12px;
+      font-size: 0.75rem;
+      border: 1px solid var(--border-color);
+    }
+
+    .no-videos-message {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 4rem 2rem;
+      color: var(--text-secondary);
+    }
+
+    .load-more-section, .navigation-section {
+      text-align: center;
+      margin: 2rem 0;
+    }
+
+    @media (max-width: 768px) {
+      .videos-grid {
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+      }
+      
+      .category-filters {
+        justify-content: center;
+      }
+      
+      .filter-btn {
+        flex: 1;
+        min-width: 120px;
+      }
+      
+      .video-meta {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 1rem;
+      }
+      
+      .sort-section {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+  </style>
+</body>
+</html>
   </script>
 </body>
 </html>

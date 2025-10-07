@@ -2,54 +2,678 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Quiz Generator</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🧠 Smart Quiz Generator - BeyondChats</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧠</text></svg>">
 </head>
 <body>
   <header>
-    <h1>🧠 Quiz Generator</h1>
+    <h1>🧠 Smart Quiz Generator</h1>
+    <p>Generate personalized quizzes from your PDF documents with AI-powered questions</p>
   </header>
 
   <main class="content">
-    <select id="pdfSelect"></select>
-    <button onclick="generateQuiz()">Generate Quiz</button>
-    <div id="quizContainer"></div>
-    <button onclick="location.href='index.html'">⬅️ Back to Home</button>
+    <div class="quiz-generator-container">
+      <div class="quiz-setup-panel">
+        <h3>📋 Quiz Configuration</h3>
+        
+        <!-- PDF Selection -->
+        <div class="form-group">
+          <label for="pdfSelect">Select Document:</label>
+          <select id="pdfSelect">
+            <option value="">Choose a PDF document...</option>
+          </select>
+          <div id="pdfStatus" class="status-text"></div>
+        </div>
+
+        <!-- Quiz Settings -->
+        <div class="form-group">
+          <label for="questionCount">Number of Questions:</label>
+          <select id="questionCount">
+            <option value="5">5 Questions</option>
+            <option value="10" selected>10 Questions</option>
+            <option value="15">15 Questions</option>
+            <option value="20">20 Questions</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="difficulty">Difficulty Level:</label>
+          <select id="difficulty">
+            <option value="easy">Easy</option>
+            <option value="medium" selected>Medium</option>
+            <option value="hard">Hard</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="questionType">Question Type:</label>
+          <select id="questionType">
+            <option value="multiple-choice" selected>Multiple Choice</option>
+            <option value="true-false">True/False</option>
+            <option value="mixed">Mixed Types</option>
+          </select>
+        </div>
+
+        <!-- Generate Button -->
+        <button id="generateBtn" class="btn btn-primary" onclick="generateQuiz()">
+          <span id="generateBtnText">🎯 Generate Quiz</span>
+        </button>
+
+        <!-- Navigation -->
+        <button class="btn btn-secondary" onclick="location.href='index.html'" style="margin-top: 1rem;">
+          ⬅️ Back to Home
+        </button>
+      </div>
+
+      <!-- Quiz Display Area -->
+      <div class="quiz-display-panel">
+        <div id="quizPlaceholder" class="quiz-placeholder">
+          <div class="placeholder-content">
+            <div style="font-size: 4rem; margin-bottom: 1rem;">📝</div>
+            <h3>No Quiz Generated Yet</h3>
+            <p>Select a PDF document and configure your quiz settings to get started.</p>
+            <div class="quiz-features">
+              <div class="feature-item">✅ AI-Generated Questions</div>
+              <div class="feature-item">📊 Multiple Difficulty Levels</div>
+              <div class="feature-item">🎯 Instant Scoring & Feedback</div>
+              <div class="feature-item">📈 Progress Tracking</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="quizContainer" style="display: none;">
+          <div id="quizHeader">
+            <h3 id="quizTitle"></h3>
+            <div id="quizInfo" class="quiz-info"></div>
+            <div id="quizProgress" class="progress-bar">
+              <div id="progressFill" class="progress-fill"></div>
+            </div>
+          </div>
+          
+          <div id="quizQuestions"></div>
+          
+          <div id="quizControls" class="quiz-controls">
+            <button id="submitBtn" class="btn btn-primary" onclick="submitQuiz()" style="display: none;">
+              📊 Submit Quiz
+            </button>
+            <button id="resetBtn" class="btn btn-secondary" onclick="resetQuiz()" style="display: none;">
+              🔄 Reset Quiz
+            </button>
+          </div>
+        </div>
+
+        <!-- Results Panel -->
+        <div id="resultsPanel" style="display: none;">
+          <div class="results-header">
+            <h3>🎉 Quiz Results</h3>
+            <div id="scoreDisplay" class="score-display"></div>
+          </div>
+          <div id="resultsBreakdown" class="results-breakdown"></div>
+          <div class="results-actions">
+            <button class="btn btn-primary" onclick="generateQuiz()">
+              🎯 Generate New Quiz
+            </button>
+            <button class="btn btn-secondary" onclick="resetQuiz()">
+              🔄 Retake Quiz
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   </main>
 
   <script>
-    const PDF_LIST_URL = "http://localhost:8080/api/pdfs";
-    const QUIZ_URL = "http://localhost:8080/api/quiz/generate";
+    const API_BASE = "http://localhost:8080";
+    let currentQuiz = null;
+    let quizStartTime = null;
+
+    // DOM Elements
+    const pdfSelect = document.getElementById('pdfSelect');
+    const pdfStatus = document.getElementById('pdfStatus');
+    const generateBtn = document.getElementById('generateBtn');
+    const generateBtnText = document.getElementById('generateBtnText');
+    const quizPlaceholder = document.getElementById('quizPlaceholder');
+    const quizContainer = document.getElementById('quizContainer');
+    const quizTitle = document.getElementById('quizTitle');
+    const quizInfo = document.getElementById('quizInfo');
+    const quizQuestions = document.getElementById('quizQuestions');
+    const submitBtn = document.getElementById('submitBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const resultsPanel = document.getElementById('resultsPanel');
+
+    // Initialize on page load
+    window.addEventListener('load', () => {
+      loadPdfs();
+      checkForSelectedPdf();
+    });
+
+    // Check if PDF was selected from notes page
+    function checkForSelectedPdf() {
+      const selectedPdf = localStorage.getItem('selectedPdfForQuiz');
+      if (selectedPdf) {
+        // Find and select the PDF in dropdown
+        setTimeout(() => {
+          const option = Array.from(pdfSelect.options).find(opt => opt.value === selectedPdf);
+          if (option) {
+            pdfSelect.value = selectedPdf;
+            showStatus(`Auto-selected: ${selectedPdf}`, 'success');
+          }
+          localStorage.removeItem('selectedPdfForQuiz');
+        }, 1000);
+      }
+    }
+
+    function showStatus(message, type = 'info') {
+      pdfStatus.innerHTML = `
+        <div style="color: ${type === 'success' ? 'var(--accent-color)' : type === 'error' ? 'var(--danger-color)' : 'var(--primary-color)'}; font-size: 0.85rem; margin-top: 0.5rem;">
+          ${type === 'success' ? '✅' : type === 'error' ? '❌' : 'ℹ️'} ${message}
+        </div>
+      `;
+    }
 
     async function loadPdfs() {
-      const res = await fetch(PDF_LIST_URL);
-      const pdfs = await res.json();
-      const select = document.getElementById("pdfSelect");
-      pdfs.forEach(pdf => {
-        const opt = document.createElement("option");
-        opt.value = pdf; opt.textContent = pdf;
-        select.appendChild(opt);
-      });
+      try {
+        showStatus('Loading available documents...');
+        const response = await fetch(`${API_BASE}/api/pdfs`);
+        
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        
+        const pdfs = await response.json();
+        pdfSelect.innerHTML = '<option value="">Choose a PDF document...</option>';
+        
+        if (pdfs.length === 0) {
+          pdfSelect.innerHTML = '<option value="">No PDF documents available</option>';
+          showStatus('No PDF documents found. Upload some documents first.', 'error');
+          return;
+        }
+        
+        pdfs.forEach(pdf => {
+          const option = document.createElement('option');
+          option.value = pdf;
+          option.textContent = pdf;
+          pdfSelect.appendChild(option);
+        });
+        
+        showStatus(`${pdfs.length} document(s) available`, 'success');
+        
+      } catch (error) {
+        console.error('Failed to load PDFs:', error);
+        showStatus('Failed to load documents. Check if backend is running.', 'error');
+        pdfSelect.innerHTML = '<option value="">Error loading documents</option>';
+      }
     }
 
     async function generateQuiz() {
-      const pdfName = document.getElementById("pdfSelect").value;
-      const res = await fetch(QUIZ_URL, {
-        method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({pdfName})
-      });
-      const data = await res.json();
-      const container = document.getElementById("quizContainer");
-      container.innerHTML = "";
-      data.questions.forEach((q, idx) => {
-        const div = document.createElement("div");
-        div.innerHTML = `<p>${idx+1}. ${q.q}</p>` + q.options.map(opt => `<label><input type="radio" name="q${idx}" value="${opt}"> ${opt}</label>`).join("<br>");
-        container.appendChild(div);
-      });
+      const selectedPdf = pdfSelect.value;
+      if (!selectedPdf) {
+        showStatus('Please select a PDF document first', 'error');
+        return;
+      }
+
+      const questionCount = document.getElementById('questionCount').value;
+      const difficulty = document.getElementById('difficulty').value;
+      const questionType = document.getElementById('questionType').value;
+
+      // Show loading state
+      generateBtn.disabled = true;
+      generateBtnText.textContent = '🔄 Generating Quiz...';
+      showStatus('AI is analyzing your document and creating questions...');
+
+      try {
+        const response = await fetch(`${API_BASE}/api/quiz/generate`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            pdfName: selectedPdf,
+            questionCount: parseInt(questionCount),
+            difficulty: difficulty,
+            questionType: questionType
+          })
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        }
+
+        const quizData = await response.json();
+        displayQuiz(quizData, selectedPdf);
+        
+      } catch (error) {
+        console.error('Quiz generation failed:', error);
+        showStatus('Failed to generate quiz. Using sample questions.', 'error');
+        
+        // Fallback to sample quiz
+        const sampleQuiz = generateSampleQuiz(selectedPdf, questionCount);
+        displayQuiz(sampleQuiz, selectedPdf);
+        
+      } finally {
+        generateBtn.disabled = false;
+        generateBtnText.textContent = '🎯 Generate Quiz';
+      }
     }
 
-    loadPdfs();
+    function generateSampleQuiz(pdfName, questionCount) {
+      const sampleQuestions = [
+        {
+          question: "What is the main topic covered in this document?",
+          options: ["Data Analysis", "Machine Learning", "Web Development", "Database Design"],
+          correct: 0,
+          explanation: "Based on the document content analysis."
+        },
+        {
+          question: "Which concept is most emphasized in the material?",
+          options: ["Theoretical foundations", "Practical applications", "Historical context", "Future trends"],
+          correct: 1,
+          explanation: "The document focuses on practical implementation."
+        },
+        {
+          question: "What is the recommended approach mentioned in the document?",
+          options: ["Top-down methodology", "Bottom-up approach", "Iterative process", "Linear progression"],
+          correct: 2,
+          explanation: "An iterative approach allows for continuous improvement."
+        }
+      ];
+
+      // Repeat and shuffle questions to match requested count
+      const questions = [];
+      for (let i = 0; i < questionCount; i++) {
+        const baseQuestion = sampleQuestions[i % sampleQuestions.length];
+        questions.push({
+          ...baseQuestion,
+          question: `${i + 1}. ${baseQuestion.question}`
+        });
+      }
+
+      return { questions, metadata: { pdfName, generated: new Date().toISOString() } };
+    }
+
+    function displayQuiz(quizData, pdfName) {
+      currentQuiz = quizData;
+      quizStartTime = Date.now();
+
+      // Hide placeholder and show quiz
+      quizPlaceholder.style.display = 'none';
+      quizContainer.style.display = 'block';
+      resultsPanel.style.display = 'none';
+
+      // Update quiz header
+      quizTitle.textContent = `Quiz: ${pdfName}`;
+      quizInfo.innerHTML = `
+        <div style="display: flex; gap: 2rem; margin-bottom: 1rem; flex-wrap: wrap;">
+          <span>📝 ${quizData.questions.length} Questions</span>
+          <span>⏱️ No time limit</span>
+          <span>🎯 ${document.getElementById('difficulty').value.charAt(0).toUpperCase() + document.getElementById('difficulty').value.slice(1)} Level</span>
+        </div>
+      `;
+
+      // Create questions
+      quizQuestions.innerHTML = '';
+      quizData.questions.forEach((q, index) => {
+        const questionDiv = document.createElement('div');
+        questionDiv.className = 'quiz-question';
+        questionDiv.innerHTML = `
+          <div class="question-header">
+            <span class="question-number">Question ${index + 1}</span>
+            <span class="question-points">1 point</span>
+          </div>
+          <div class="question-text">${q.question}</div>
+          <div class="question-options">
+            ${q.options.map((option, optIndex) => `
+              <label class="option-label">
+                <input type="radio" name="question_${index}" value="${optIndex}" onchange="updateProgress()">
+                <span class="option-text">${option}</span>
+              </label>
+            `).join('')}
+          </div>
+        `;
+        quizQuestions.appendChild(questionDiv);
+      });
+
+      // Show controls
+      submitBtn.style.display = 'inline-block';
+      resetBtn.style.display = 'inline-block';
+      updateProgress();
+
+      // Scroll to quiz
+      quizContainer.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function updateProgress() {
+      if (!currentQuiz) return;
+
+      const totalQuestions = currentQuiz.questions.length;
+      const answeredQuestions = document.querySelectorAll('input[type="radio"]:checked').length;
+      const progressPercent = (answeredQuestions / totalQuestions) * 100;
+
+      document.getElementById('progressFill').style.width = `${progressPercent}%`;
+      
+      // Enable submit button when all questions are answered
+      if (answeredQuestions === totalQuestions) {
+        submitBtn.style.background = 'var(--accent-color)';
+        submitBtn.textContent = `🎉 Submit Quiz (${totalQuestions}/${totalQuestions})`;
+      } else {
+        submitBtn.style.background = 'var(--primary-color)';
+        submitBtn.textContent = `📊 Submit Quiz (${answeredQuestions}/${totalQuestions})`;
+      }
+    }
+
+    function submitQuiz() {
+      if (!currentQuiz) return;
+
+      const answers = [];
+      const formData = new FormData();
+
+      // Collect answers
+      currentQuiz.questions.forEach((question, index) => {
+        const selectedOption = document.querySelector(`input[name="question_${index}"]:checked`);
+        if (selectedOption) {
+          answers.push(parseInt(selectedOption.value));
+        } else {
+          answers.push(-1); // No answer selected
+        }
+      });
+
+      // Calculate score
+      let correctAnswers = 0;
+      const results = currentQuiz.questions.map((question, index) => {
+        const userAnswer = answers[index];
+        const isCorrect = userAnswer === question.correct;
+        if (isCorrect) correctAnswers++;
+
+        return {
+          question: question.question,
+          userAnswer: userAnswer >= 0 ? question.options[userAnswer] : 'Not answered',
+          correctAnswer: question.options[question.correct],
+          isCorrect: isCorrect,
+          explanation: question.explanation || 'No explanation available.'
+        };
+      });
+
+      const score = Math.round((correctAnswers / currentQuiz.questions.length) * 100);
+      const timeTaken = Math.round((Date.now() - quizStartTime) / 1000);
+
+      displayResults(score, correctAnswers, currentQuiz.questions.length, timeTaken, results);
+    }
+
+    function displayResults(score, correct, total, timeTaken, results) {
+      // Hide quiz and show results
+      quizContainer.style.display = 'none';
+      resultsPanel.style.display = 'block';
+
+      // Update score display
+      const scoreColor = score >= 80 ? 'var(--accent-color)' : score >= 60 ? 'var(--warning-color)' : 'var(--danger-color)';
+      const scoreEmoji = score >= 80 ? '🎉' : score >= 60 ? '👍' : '📚';
+      
+      document.getElementById('scoreDisplay').innerHTML = `
+        <div style="text-align: center;">
+          <div style="font-size: 4rem; margin-bottom: 1rem;">${scoreEmoji}</div>
+          <div style="font-size: 3rem; font-weight: bold; color: ${scoreColor}; margin-bottom: 0.5rem;">
+            ${score}%
+          </div>
+          <div style="font-size: 1.2rem; margin-bottom: 1rem;">
+            ${correct} out of ${total} correct
+          </div>
+          <div style="font-size: 1rem; color: var(--text-secondary);">
+            ⏱️ Completed in ${Math.floor(timeTaken / 60)}:${(timeTaken % 60).toString().padStart(2, '0')}
+          </div>
+        </div>
+      `;
+
+      // Show detailed results
+      const breakdown = document.getElementById('resultsBreakdown');
+      breakdown.innerHTML = results.map((result, index) => `
+        <div class="result-item ${result.isCorrect ? 'correct' : 'incorrect'}">
+          <div class="result-header">
+            <span class="result-number">Question ${index + 1}</span>
+            <span class="result-status">${result.isCorrect ? '✅ Correct' : '❌ Incorrect'}</span>
+          </div>
+          <div class="result-question">${result.question}</div>
+          <div class="result-answers">
+            <div class="user-answer">
+              <strong>Your answer:</strong> ${result.userAnswer}
+            </div>
+            ${!result.isCorrect ? `
+              <div class="correct-answer">
+                <strong>Correct answer:</strong> ${result.correctAnswer}
+              </div>
+            ` : ''}
+            <div class="explanation">
+              <strong>Explanation:</strong> ${result.explanation}
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      // Store quiz result
+      const quizHistory = JSON.parse(localStorage.getItem('quizHistory') || '[]');
+      quizHistory.push({
+        date: new Date().toISOString(),
+        pdfName: currentQuiz.metadata?.pdfName || 'Unknown',
+        score: score,
+        correct: correct,
+        total: total,
+        timeTaken: timeTaken
+      });
+      localStorage.setItem('quizHistory', JSON.stringify(quizHistory));
+
+      // Scroll to results
+      resultsPanel.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function resetQuiz() {
+      // Clear all selections
+      document.querySelectorAll('input[type="radio"]').forEach(input => {
+        input.checked = false;
+      });
+
+      // Hide results and show quiz
+      resultsPanel.style.display = 'none';
+      quizContainer.style.display = 'block';
+
+      // Reset progress
+      updateProgress();
+
+      // Scroll to top of quiz
+      quizContainer.scrollIntoView({ behavior: 'smooth' });
+    }
   </script>
+
+  <style>
+    /* Additional Quiz Styles */
+    .quiz-generator-container {
+      display: flex;
+      gap: 2rem;
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 2rem;
+    }
+
+    .quiz-setup-panel {
+      width: 350px;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border-radius: var(--border-radius);
+      padding: 2rem;
+      height: fit-content;
+      box-shadow: var(--shadow-md);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .quiz-display-panel {
+      flex: 1;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border-radius: var(--border-radius);
+      padding: 2rem;
+      box-shadow: var(--shadow-md);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .form-group {
+      margin-bottom: 1.5rem;
+    }
+
+    .form-group label {
+      display: block;
+      margin-bottom: 0.5rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .quiz-placeholder {
+      text-align: center;
+      padding: 4rem 2rem;
+      color: var(--text-secondary);
+    }
+
+    .quiz-features {
+      display: grid;
+      gap: 0.75rem;
+      margin-top: 2rem;
+    }
+
+    .feature-item {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+    }
+
+    .quiz-question {
+      background: var(--secondary-color);
+      border-radius: 8px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+      border: 1px solid var(--border-color);
+    }
+
+    .question-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+    }
+
+    .question-number {
+      font-weight: 600;
+      color: var(--primary-color);
+    }
+
+    .question-text {
+      font-size: 1.1rem;
+      font-weight: 500;
+      margin-bottom: 1rem;
+      color: var(--text-primary);
+    }
+
+    .option-label {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.75rem;
+      padding: 0.75rem;
+      margin-bottom: 0.5rem;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: var(--transition);
+      border: 1px solid transparent;
+    }
+
+    .option-label:hover {
+      background: rgba(99, 102, 241, 0.05);
+      border-color: var(--primary-color);
+    }
+
+    .option-text {
+      flex: 1;
+      line-height: 1.4;
+    }
+
+    .progress-bar {
+      background: var(--border-color);
+      border-radius: 20px;
+      height: 8px;
+      overflow: hidden;
+      margin: 1rem 0;
+    }
+
+    .progress-fill {
+      background: var(--primary-color);
+      height: 100%;
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+
+    .quiz-controls {
+      display: flex;
+      gap: 1rem;
+      margin-top: 2rem;
+      justify-content: center;
+    }
+
+    .results-header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    .result-item {
+      background: var(--secondary-color);
+      border-radius: 8px;
+      padding: 1.5rem;
+      margin-bottom: 1rem;
+      border-left: 4px solid var(--border-color);
+    }
+
+    .result-item.correct {
+      border-left-color: var(--accent-color);
+      background: rgba(16, 185, 129, 0.05);
+    }
+
+    .result-item.incorrect {
+      border-left-color: var(--danger-color);
+      background: rgba(239, 68, 68, 0.05);
+    }
+
+    .result-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.75rem;
+      font-weight: 600;
+    }
+
+    .result-answers > div {
+      margin-bottom: 0.5rem;
+      font-size: 0.9rem;
+    }
+
+    .results-actions {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      margin-top: 2rem;
+    }
+
+    @media (max-width: 768px) {
+      .quiz-generator-container {
+        flex-direction: column;
+        padding: 1rem;
+      }
+      
+      .quiz-setup-panel {
+        width: 100%;
+      }
+      
+      .results-actions,
+      .quiz-controls {
+        flex-direction: column;
+      }
+    }
+  </style>
 </body>
 </html>
