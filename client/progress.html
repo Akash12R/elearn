@@ -11,8 +11,34 @@
   </header>
 
   <main class="content">
-    <p>Track your learning performance and quiz results here.</p>
+    <input type="text" id="user" placeholder="Your Name">
+    <input type="number" id="score" placeholder="Score">
+    <button onclick="updateProgress()">Update Progress</button>
+    <button onclick="getProgress()">Check Progress</button>
+    <p id="progressOutput"></p>
     <button onclick="location.href='index.html'">⬅️ Back to Home</button>
   </main>
+
+  <script>
+    const API_URL = "http://localhost:8080/api/progress";
+
+    async function updateProgress() {
+      const user = document.getElementById("user").value;
+      const score = document.getElementById("score").value;
+      await fetch(API_URL + "/update", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({user, score})
+      });
+      alert("Progress updated!");
+    }
+
+    async function getProgress() {
+      const user = document.getElementById("user").value;
+      const res = await fetch(API_URL + "/" + user);
+      const score = await res.text();
+      document.getElementById("progressOutput").textContent = `Your score: ${score}`;
+    }
+  </script>
 </body>
 </html>

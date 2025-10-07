@@ -11,8 +11,26 @@
   </header>
 
   <main class="content">
-    <p>Ask your AI tutor anything related to your course materials!</p>
+    <input type="text" id="question" placeholder="Ask something..." style="width:80%">
+    <button onclick="askChatbot()">Ask</button>
+    <div id="chatOutput"></div>
     <button onclick="location.href='index.html'">⬅️ Back to Home</button>
   </main>
+
+  <script>
+    async function askChatbot() {
+      const question = document.getElementById("question").value;
+      const res = await fetch("http://localhost:8080/api/chatbot/ask", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({question})
+      });
+      const data = await res.json();
+      const output = document.getElementById("chatOutput");
+      output.innerHTML += `<p><strong>You:</strong> ${question}</p>`;
+      output.innerHTML += `<p><strong>AI:</strong> ${data.answer}</p>`;
+      document.getElementById("question").value = "";
+    }
+  </script>
 </body>
 </html>

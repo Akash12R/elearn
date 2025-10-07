@@ -11,8 +11,23 @@
   </header>
 
   <main class="content">
-    <p>Find relevant educational videos based on your syllabus.</p>
+    <ul id="videoList"></ul>
     <button onclick="location.href='index.html'">⬅️ Back to Home</button>
   </main>
+
+  <script>
+    const videos = [
+      {title: "Java Tutorial", url: "https://www.youtube.com/watch?v=grEKMHGYyns"},
+      {title: "Spring Boot Basics", url: "https://www.youtube.com/watch?v=vtPkZShrvXQ"},
+      {title: "Machine Learning Crash Course", url: "https://www.youtube.com/watch?v=Gv9_4yMHFhI"}
+    ];
+
+    const ul = document.getElementById("videoList");
+    videos.forEach(v => {
+      const li = document.createElement("li");
+      li.innerHTML = `<a href="${v.url}" target="_blank">${v.title}</a>`;
+      ul.appendChild(li);
+    });
+  </script>
 </body>
 </html>
