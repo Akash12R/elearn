@@ -182,7 +182,10 @@
           throw new Error(`HTTP ${response.status}`);
         }
         
-        const pdfs = await response.json();
+        const data = await response.json();
+        // Backend returns { pdfs: [...], total: n }
+        const pdfs = data.pdfs || [];
+        
         pdfSelect.innerHTML = '<option value="">Choose a PDF document...</option>';
         
         if (pdfs.length === 0) {
@@ -193,8 +196,9 @@
         
         pdfs.forEach(pdf => {
           const option = document.createElement('option');
-          option.value = pdf;
-          option.textContent = pdf;
+          // Use original_name for display and value for quiz generation
+          option.value = pdf.original_name || pdf.filename;
+          option.textContent = `${pdf.original_name || pdf.filename} (${pdf.page_count || 0} pages)`;
           pdfSelect.appendChild(option);
         });
         

@@ -354,23 +354,11 @@ const backendManager = new BackendManager();
 // Test connection when page loads
 document.addEventListener('DOMContentLoaded', () => {
     console.log('🚀 Page loaded, initializing backend connection...');
-    // Test connection immediately and then retry if needed
-    backendManager.testConnection();
-    
-    // Also test after a delay in case backend takes time to start
+    // Wait a bit longer for backend to be ready
     setTimeout(() => {
-        if (!backendManager.isConnected) {
-            console.log('⏰ Retrying connection after delay...');
-            backendManager.testConnection();
-        }
+        console.log('⏰ Testing connection after delay...');
+        backendManager.testConnection();
     }, 2000);
-    
-    // Set up periodic health check
-    setInterval(() => {
-        if (!backendManager.isConnected) {
-            backendManager.testConnection();
-        }
-    }, 10000); // Check every 10 seconds if disconnected
 });
 
 // Make it globally available

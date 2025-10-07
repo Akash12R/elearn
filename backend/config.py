@@ -1,6 +1,13 @@
 import os
 from datetime import timedelta
 
+# Load environment variables from .env file if it exists
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass  # dotenv is optional
+
 class Config:
     """Application configuration"""
     
@@ -30,6 +37,12 @@ class Config:
     AI_SERVICE_TIMEOUT = 30  # seconds
     MAX_QUIZ_QUESTIONS = 50
     DEFAULT_QUIZ_QUESTIONS = 10
+    
+    # OpenAI Configuration
+    OPENAI_API_KEY = os.environ.get('OPENAI_API_KEY') or 'your-openai-api-key-here'
+    OPENAI_MODEL = os.environ.get('OPENAI_MODEL') or 'gpt-3.5-turbo'
+    OPENAI_MAX_TOKENS = int(os.environ.get('OPENAI_MAX_TOKENS', '1500'))
+    OPENAI_TEMPERATURE = float(os.environ.get('OPENAI_TEMPERATURE', '0.7'))
     
     # Rate limiting (requests per minute)
     RATE_LIMIT_UPLOADS = 10

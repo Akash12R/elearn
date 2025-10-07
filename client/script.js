@@ -298,34 +298,6 @@ style.textContent = `
 `;
 document.head.appendChild(style);
 
-// Backend connection test function
-async function testBackendConnection() {
-  const statusEl = document.getElementById('connection-status');
-  if (!statusEl) return;
-  
-  statusEl.style.background = '#fef3cd';
-  statusEl.style.color = '#856404';
-  statusEl.textContent = 'Testing connection...';
-  
-  try {
-    const response = await fetch('http://localhost:8080/api/health');
-    const data = await response.json();
-    
-    statusEl.style.background = '#d1f2eb';
-    statusEl.style.color = '#0c5460';
-    statusEl.innerHTML = `✅ Connected! Backend v${data.version} - Status: ${data.status}`;
-  } catch (error) {
-    statusEl.style.background = '#f8d7da';
-    statusEl.style.color = '#721c24';
-    statusEl.innerHTML = `❌ Connection Failed: ${error.message}<br><small>Make sure the backend is running on port 8080</small>`;
-  }
-}
-
-// Auto-test connection when page loads
-document.addEventListener('DOMContentLoaded', () => {
-  setTimeout(testBackendConnection, 1000);
-});
-
 // Export for global access
 window.BeyondChats = {
   CONFIG,

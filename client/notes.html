@@ -125,8 +125,9 @@
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}: ${res.statusText}`);
         }
-        const pdfs = await res.json();
-        return pdfs;
+        const data = await res.json();
+        // Backend returns { pdfs: [...], total: n }
+        return data.pdfs || [];
       } catch (err) {
         console.error('Error fetching PDFs:', err);
         showUploadStatus('Failed to load PDF list. Check if backend is running.', true);
@@ -154,25 +155,27 @@
         return;
       }
 
-      pdfs.forEach((name, index) => {
+      pdfs.forEach((pdf, index) => {
         const li = document.createElement('li');
         li.style.position = 'relative';
         
-        const url = `${BASE_URL}/pdfs/${encodeURIComponent(name)}`;
-        const isActive = currentPdfName === name;
+        // Use filename for API call, original_name for display
+        const url = `${BASE_URL}/api/pdfs/${encodeURIComponent(pdf.filename)}`;
+        const displayName = pdf.original_name || pdf.filename;
+        const isActive = currentPdfName === displayName;
         
         li.innerHTML = `
           <div style="display: flex; align-items: center; gap: 0.75rem; ${isActive ? 'background: rgba(99, 102, 241, 0.1); border-color: var(--primary-color);' : ''}">
             <div style="font-size: 1.2rem;">📄</div>
             <div style="flex: 1; min-width: 0;">
               <div style="font-weight: 500; color: var(--text-primary); truncate: ellipsis; overflow: hidden; white-space: nowrap;">
-                ${name}
+                ${displayName}
               </div>
               <div style="font-size: 0.8rem; color: var(--text-secondary);">
-                Document ${index + 1}
+                ${pdf.size_formatted || 'Unknown size'} • ${pdf.page_count || '0'} pages
               </div>
             </div>
-            <button onclick="viewPDF('${url}', '${name}')" style="background: none; border: none; cursor: pointer; padding: 0.25rem; border-radius: 4px; color: var(--primary-color);" title="View PDF">
+            <button onclick="viewPDF('${url}', '${displayName}')" style="background: none; border: none; cursor: pointer; padding: 0.25rem; border-radius: 4px; color: var(--primary-color);" title="View PDF">
               👁️
             </button>
           </div>
@@ -181,7 +184,7 @@
         // Make entire item clickable
         li.addEventListener('click', (e) => {
           if (e.target.tagName !== 'BUTTON') {
-            viewPDF(url, name);
+            viewPDF(url, displayName);
           }
         });
         

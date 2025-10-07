@@ -121,7 +121,9 @@
           
           // Format the AI response
           const formattedAnswer = data.answer.replace(/\n/g, '<br>');
-          addMessage(formattedAnswer);      } catch (error) {
+          addMessage(formattedAnswer);
+          
+        } catch (error) {
         removeLoading();
         console.error('Error:', error);
         

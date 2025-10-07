@@ -14,6 +14,7 @@ import sqlite3
 from contextlib import contextmanager
 import hashlib
 from config import config
+import openai
 
 def create_app(config_name='development'):
     """Application factory pattern"""
@@ -92,161 +93,305 @@ def init_db():
         ''')
         db.commit()
 
-# AI Service Configuration
+# AI Service Configuration with OpenAI Integration
 class AIService:
-    """Simple AI service that provides educational responses"""
+    """Advanced AI service using OpenAI GPT models for intelligent educational responses"""
     
-    @staticmethod
-    def ask_question(question, context=None):
-        """Generate an educational response to a question"""
-        # This is a simple rule-based response system
-        # In a real application, you would integrate with OpenAI, Hugging Face, or other AI services
+    def __init__(self, app_config):
+        """Initialize OpenAI client with configuration"""
+        self.api_key = app_config['OPENAI_API_KEY']
+        self.model = app_config['OPENAI_MODEL']
+        self.max_tokens = app_config['OPENAI_MAX_TOKENS']
+        self.temperature = app_config['OPENAI_TEMPERATURE']
         
+        # Set OpenAI API key
+        openai.api_key = self.api_key
+    
+    def ask_question(self, question, context=None):
+        """Generate an intelligent educational response using OpenAI"""
+        try:
+            # Check if OpenAI API key is configured
+            if not self.api_key or self.api_key == 'your-openai-api-key-here':
+                logger.warning("OpenAI API key not configured, using fallback responses")
+                return self._get_fallback_response(question)
+            
+            # Create educational prompt
+            system_prompt = """You are an expert AI tutor specializing in education. Your role is to:
+
+1. Provide clear, comprehensive explanations on academic topics
+2. Break down complex concepts into understandable parts
+3. Use examples and analogies to enhance learning
+4. Encourage critical thinking and deeper understanding
+5. Adapt your explanation level to be educational but accessible
+6. Include practical applications when relevant
+7. Ask follow-up questions to promote engagement
+
+Please provide educational, accurate, and helpful responses. Format your answers with clear structure using headers, bullet points, and examples where appropriate."""
+
+            user_prompt = f"Student Question: {question}"
+            
+            if context:
+                user_prompt += f"\n\nAdditional Context: {context}"
+            
+            # Make OpenAI API call
+            logger.info(f"Making OpenAI API call for question: {question[:50]}...")
+            
+            response = openai.ChatCompletion.create(
+                model=self.model,
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt}
+                ],
+                max_tokens=self.max_tokens,
+                temperature=self.temperature,
+                timeout=30
+            )
+            
+            # Extract the response
+            if response and response.choices:
+                answer = response.choices[0].message.content.strip()
+                logger.info("OpenAI response received successfully")
+                
+                return {
+                    "answer": answer,
+                    "model": self.model,
+                    "source": "openai"
+                }
+            else:
+                logger.error("Invalid response from OpenAI")
+                return self._get_fallback_response(question)
+                
+        except openai.error.AuthenticationError:
+            logger.error("OpenAI Authentication failed - invalid API key")
+            return self._get_error_response("Authentication failed", question)
+            
+        except openai.error.RateLimitError:
+            logger.error("OpenAI rate limit exceeded")
+            return self._get_error_response("Rate limit exceeded", question)
+            
+        except openai.error.APIError as e:
+            logger.error(f"OpenAI API error: {str(e)}")
+            return self._get_error_response("API error", question)
+            
+        except Exception as e:
+            logger.error(f"Unexpected error with OpenAI: {str(e)}")
+            return self._get_fallback_response(question)
+    
+    def _get_fallback_response(self, question):
+        """Provide educational fallback responses when OpenAI is unavailable"""
         question_lower = question.lower()
         
-        # Educational topics responses
+        # Science topics
         if any(word in question_lower for word in ['photosynthesis', 'plant', 'chlorophyll']):
             return {
-                "answer": """Photosynthesis is the process by which plants convert light energy into chemical energy. Here's how it works:
-
-**The Process:**
-1. **Light Absorption**: Chlorophyll in leaves captures sunlight
-2. **Water Uptake**: Roots absorb water from the soil
-3. **Carbon Dioxide**: Plants take in CO2 through stomata
-4. **Chemical Reaction**: 6CO2 + 6H2O + light energy → C6H12O6 + 6O2
-5. **Energy Storage**: Glucose is produced and oxygen is released
-
-**Key Components:**
-- Chloroplasts: Where photosynthesis occurs
-- Chlorophyll: Green pigment that captures light
-- Stomata: Pores that allow gas exchange
-
-**Importance:**
-- Produces oxygen for all life on Earth
-- Forms the base of food chains
-- Removes CO2 from atmosphere
-
-Would you like me to explain any specific part in more detail?"""
+                "answer": "Photosynthesis is the process by which plants convert light energy into chemical energy. Plants use chlorophyll to capture sunlight and convert carbon dioxide and water into glucose and oxygen. The equation is: 6CO2 + 6H2O + light energy → C6H12O6 + 6O2. This process is essential for life on Earth as it produces oxygen and forms the base of most food chains.",
+                "source": "fallback"
             }
         
-        elif any(word in question_lower for word in ['calculus', 'derivative', 'integral']):
+        elif any(word in question_lower for word in ['cell', 'mitosis', 'dna']):
             return {
-                "answer": """Calculus is a branch of mathematics that deals with rates of change and accumulation. Here are the key concepts:
-
-**Differential Calculus (Derivatives):**
-- Measures instantaneous rate of change
-- Slope of tangent line at a point
-- Used for optimization problems
-- Basic rules: Power rule, Product rule, Chain rule
-
-**Integral Calculus:**
-- Measures accumulation and area under curves
-- Reverse process of differentiation
-- Definite integrals: ∫[a to b] f(x)dx
-- Applications: Area, volume, physics problems
-
-**Fundamental Theorem of Calculus:**
-Links derivatives and integrals: d/dx ∫[a to x] f(t)dt = f(x)
-
-**Common Applications:**
-- Physics: Motion, forces, energy
-- Economics: Marginal analysis
-- Engineering: Optimization
-- Biology: Population models
-
-What specific calculus topic would you like me to explain further?"""
+                "answer": "Cells are the basic units of life. DNA contains genetic information, and mitosis is the process of cell division that produces two identical daughter cells. The cell cycle includes phases like interphase (G1, S, G2) and mitosis (prophase, metaphase, anaphase, telophase). Understanding cellular biology is fundamental to biology and medicine.",
+                "source": "fallback"
             }
         
-        elif any(word in question_lower for word in ['physics', 'force', 'motion', 'newton']):
+        # Math topics
+        elif any(word in question_lower for word in ['quadratic', 'equation', 'algebra']):
             return {
-                "answer": """Physics is the study of matter, energy, and their interactions. Here are fundamental concepts:
-
-**Newton's Laws of Motion:**
-1. **First Law (Inertia)**: Objects at rest stay at rest, moving objects stay moving unless acted upon by force
-2. **Second Law**: F = ma (Force equals mass times acceleration)
-3. **Third Law**: For every action, there's an equal and opposite reaction
-
-**Key Physics Concepts:**
-- **Energy**: Ability to do work (Kinetic + Potential)
-- **Momentum**: p = mv (mass × velocity)
-- **Work**: W = F × d (Force × distance)
-- **Power**: Rate of doing work (P = W/t)
-
-**Conservation Laws:**
-- Energy cannot be created or destroyed
-- Momentum is conserved in closed systems
-- Mass-energy equivalence: E = mc²
-
-**Applications:**
-- Engineering design
-- Space exploration  
-- Electronics and technology
-- Medical imaging
-
-Which physics topic interests you most? I can provide more specific explanations!"""
+                "answer": "A quadratic equation has the form ax² + bx + c = 0. You can solve it using the quadratic formula: x = (-b ± √(b²-4ac)) / 2a. The discriminant (b²-4ac) tells us about the nature of roots: positive means two real roots, zero means one repeated root, negative means complex roots.",
+                "source": "fallback"
             }
         
-        elif any(word in question_lower for word in ['chemistry', 'atom', 'molecule', 'reaction']):
+        elif any(word in question_lower for word in ['derivative', 'calculus', 'integral']):
             return {
-                "answer": """Chemistry is the science of matter and its transformations. Here are core concepts:
-
-**Atomic Structure:**
-- Protons: Positive charge, in nucleus
-- Neutrons: No charge, in nucleus  
-- Electrons: Negative charge, orbit nucleus
-- Atomic number = number of protons
-
-**Chemical Bonding:**
-- **Ionic**: Transfer of electrons (metal + nonmetal)
-- **Covalent**: Sharing of electrons (nonmetals)
-- **Metallic**: Sea of delocalized electrons
-
-**Chemical Reactions:**
-- Reactants → Products
-- Conservation of mass and energy
-- Types: Synthesis, decomposition, single/double replacement
-
-**Periodic Table:**
-- Elements organized by atomic number
-- Groups: Similar chemical properties
-- Periods: Same number of electron shells
-
-**States of Matter:**
-- Solid: Fixed shape and volume
-- Liquid: Fixed volume, variable shape
-- Gas: Variable shape and volume
-- Plasma: Ionized gas
-
-What chemistry topic would you like to explore further?"""
+                "answer": "Calculus deals with rates of change (derivatives) and accumulation (integrals). The derivative of f(x) = x^n is nx^(n-1). The fundamental theorem of calculus connects derivatives and integrals: ∫f'(x)dx = f(x) + C. Applications include optimization, physics, and engineering problems.",
+                "source": "fallback"
             }
         
+        # History topics
+        elif any(word in question_lower for word in ['world war', 'revolution', 'democracy']):
+            return {
+                "answer": "Historical events shape our modern world. World wars led to major geopolitical changes, revolutions transformed societies, and democratic principles evolved over centuries. Understanding history helps us learn from past mistakes and appreciate how civilizations developed their political, social, and economic systems.",
+                "source": "fallback"
+            }
+        
+        # Programming topics
+        elif any(word in question_lower for word in ['python', 'programming', 'code', 'algorithm']):
+            return {
+                "answer": "Programming is the art of creating instructions for computers. Python is a versatile language known for its readability and extensive libraries. Key concepts include variables, functions, loops, and data structures. Algorithms are step-by-step procedures for solving problems efficiently. Practice and problem-solving are essential for mastering programming.",
+                "source": "fallback"
+            }
+        
+        # Default response
         else:
-            # Generic educational response
             return {
-                "answer": f"""I'd be happy to help you learn about "{question}"! 
-
-**Study Approach:**
-1. **Break it down**: Divide complex topics into smaller parts
-2. **Active recall**: Test yourself regularly
-3. **Connect concepts**: Link new information to what you know
-4. **Practice problems**: Apply knowledge through exercises
-5. **Teach others**: Explain concepts to reinforce learning
-
-**Learning Tips:**
-- Use multiple sources and perspectives
-- Create visual aids like diagrams or mind maps
-- Form study groups for discussion
-- Take regular breaks to avoid fatigue
-- Review material at spaced intervals
-
-**Research Suggestions:**
-- Look up reliable educational sources
-- Check textbooks and academic papers
-- Watch educational videos
-- Use interactive learning tools
-
-Would you like me to help you break down this topic into smaller, manageable parts? Or do you have a specific aspect you'd like to focus on?"""
+                "answer": "I'd be happy to help you learn! Could you please provide more specific details about your question? I can assist with various subjects including science, mathematics, history, programming, and more. Feel free to ask about specific concepts, formulas, or topics you'd like to understand better.",
+                "source": "fallback"
             }
+    
+    def _get_error_response(self, error_type, question):
+        """Provide helpful error responses"""
+        return {
+            "answer": f"AI Service Temporarily Unavailable - I'm experiencing a {error_type} with the AI service right now, but I can still help! Please try rephrasing your question or break it down into smaller parts. You can also use reliable sources like textbooks, Khan Academy, or educational websites. Please try again in a few moments - the AI service should be restored shortly!",
+            "source": "error"
+        }
+    
+    def generate_quiz(self, pdf_content, difficulty="medium", question_count=10):
+        """Generate intelligent quiz questions using OpenAI or fallback logic"""
+        try:
+            # Check if OpenAI API key is configured
+            if not self.api_key or self.api_key == 'your-openai-api-key-here':
+                logger.warning("OpenAI API key not configured, using fallback quiz generation")
+                return self._generate_fallback_quiz(pdf_content, difficulty, question_count)
+            
+            # Create quiz generation prompt
+            system_prompt = """You are an expert educational assessment creator. Generate high-quality quiz questions based on the provided content.
+
+Requirements:
+1. Create multiple-choice questions with 4 options each
+2. Ensure questions test understanding, not just memorization
+3. Match the specified difficulty level
+4. Make questions clear and unambiguous
+5. Include one correct answer and three plausible distractors
+
+Return your response as a JSON object with this exact structure:
+{
+  "questions": [
+    {
+      "id": 1,
+      "question": "Question text here?",
+      "options": ["Option A", "Option B", "Option C", "Option D"],
+      "correct": 0
+    }
+  ],
+  "metadata": {
+    "difficulty": "medium",
+    "total_questions": 10,
+    "estimated_time": 20
+  }
+}"""
+
+            user_prompt = f"""Create {question_count} {difficulty}-level multiple-choice questions based on this content:
+
+Content: {pdf_content[:2000]}...
+
+Difficulty: {difficulty}
+Number of questions: {question_count}
+
+Generate questions that test comprehension and application of the key concepts."""
+
+            # Make OpenAI API call
+            logger.info(f"Generating quiz with OpenAI: {question_count} questions, {difficulty} difficulty")
+            
+            response = openai.ChatCompletion.create(
+                model=self.model,
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt}
+                ],
+                max_tokens=self.max_tokens,
+                temperature=0.3,  # Lower temperature for more consistent quiz generation
+                timeout=45
+            )
+            
+            if response and response.choices:
+                quiz_text = response.choices[0].message.content.strip()
+                
+                # Try to parse the JSON response
+                try:
+                    quiz_data = json.loads(quiz_text)
+                    logger.info("OpenAI quiz generation successful")
+                    return quiz_data
+                except json.JSONDecodeError:
+                    logger.error("Failed to parse OpenAI quiz response as JSON")
+                    return self._generate_fallback_quiz(pdf_content, difficulty, question_count)
+            
+            return self._generate_fallback_quiz(pdf_content, difficulty, question_count)
+            
+        except Exception as e:
+            logger.error(f"Error generating quiz with OpenAI: {str(e)}")
+            return self._generate_fallback_quiz(pdf_content, difficulty, question_count)
+    
+    def _generate_fallback_quiz(self, pdf_content, difficulty="medium", question_count=10):
+        """Generate quiz questions using fallback logic when OpenAI is unavailable"""
+        questions = []
+        
+        # Sample questions based on difficulty
+        if difficulty == "easy":
+            question_templates = [
+                {
+                    "question": "What is the main topic discussed in this document?",
+                    "options": ["Scientific Research", "Educational Content", "Technical Manual", "General Knowledge"],
+                    "correct": 1
+                },
+                {
+                    "question": "Which type of content does this document primarily contain?",
+                    "options": ["Images and graphics", "Text and information", "Data tables", "Mathematical formulas"],
+                    "correct": 1
+                },
+                {
+                    "question": "What is the primary purpose of this material?",
+                    "options": ["Entertainment", "Education", "Marketing", "Documentation"],
+                    "correct": 1
+                }
+            ]
+        elif difficulty == "hard":
+            question_templates = [
+                {
+                    "question": "How do the concepts in this document interconnect and influence each other?",
+                    "options": ["They operate independently", "They show clear causal relationships", "They contradict each other", "They are loosely related"],
+                    "correct": 1
+                },
+                {
+                    "question": "What would be the most significant challenge in applying these concepts practically?",
+                    "options": ["Lack of resources", "Complexity of implementation", "Theoretical limitations", "All of the above"],
+                    "correct": 3
+                },
+                {
+                    "question": "Which critical thinking skill is most important for understanding this content?",
+                    "options": ["Memorization", "Analysis and synthesis", "Speed reading", "Pattern recognition"],
+                    "correct": 1
+                }
+            ]
+        else:  # medium
+            question_templates = [
+                {
+                    "question": "Which principle best explains the key concepts in this document?",
+                    "options": ["Fundamental theory", "Practical application", "Historical context", "Future implications"],
+                    "correct": 0
+                },
+                {
+                    "question": "How does this content relate to real-world applications?",
+                    "options": ["No practical relevance", "Direct practical applications", "Theoretical interest only", "Limited specialized use"],
+                    "correct": 1
+                },
+                {
+                    "question": "What level of prior knowledge is assumed in this material?",
+                    "options": ["No prerequisites", "Basic background knowledge", "Advanced expertise", "Specialized training"],
+                    "correct": 1
+                }
+            ]
+        
+        # Generate the requested number of questions
+        for i in range(question_count):
+            template_idx = i % len(question_templates)
+            question = question_templates[template_idx].copy()
+            question["id"] = i + 1
+            
+            # Add some variation to avoid repetition
+            if i >= len(question_templates):
+                question["question"] = f"Question {i + 1}: " + question["question"]
+            
+            questions.append(question)
+        
+        return {
+            "questions": questions,
+            "metadata": {
+                "difficulty": difficulty,
+                "total_questions": len(questions),
+                "estimated_time": len(questions) * 2,  # 2 minutes per question
+                "source": "fallback"
+            }
+        }
 
     @staticmethod
     def generate_quiz(pdf_content, difficulty="medium", question_count=10):
@@ -489,7 +634,8 @@ def ask_chatbot():
             return jsonify({'error': 'Question cannot be empty'}), 400
         
         # Get AI response
-        response = AIService.ask_question(question)
+        ai_service = AIService(app.config)
+        response = ai_service.ask_question(question)
         
         # Save to chat history
         with get_db() as db:
@@ -537,7 +683,8 @@ def generate_quiz():
         text_content, _ = extract_pdf_text(file_path)
         
         # Generate quiz
-        quiz_data = AIService.generate_quiz(text_content, difficulty, question_count)
+        ai_service = AIService(app.config)
+        quiz_data = ai_service.generate_quiz(text_content, difficulty, question_count)
         
         log_user_action('generate_quiz', {
             'pdf_name': pdf['original_name'],

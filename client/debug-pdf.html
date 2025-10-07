@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Loading Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        .success { background-color: #d4edda; border-color: #c3e6cb; }
+        .error { background-color: #f8d7da; border-color: #f5c6cb; }
+        pre { background: #f8f9fa; padding: 10px; border-radius: 3px; overflow-x: auto; }
+        button { padding: 10px 15px; margin: 5px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <h1>PDF Loading Test</h1>
+    
+    <div class="test-section">
+        <h2>Backend Status</h2>
+        <button onclick="testBackend()">Test Backend Connection</button>
+        <div id="backend-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>PDF List Test</h2>
+        <button onclick="testPdfList()">Test PDF Loading</button>
+        <div id="pdf-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Frontend Integration</h2>
+        <button onclick="testFrontendCode()">Test Frontend PDF Code</button>
+        <div id="frontend-result"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8080';
+        
+        async function testBackend() {
+            const result = document.getElementById('backend-result');
+            try {
+                const response = await fetch(`${API_BASE}/api/health`);
+                const data = await response.json();
+                result.innerHTML = `<div class="success"><strong>✅ Backend Connected</strong><pre>${JSON.stringify(data, null, 2)}</pre></div>`;
+            } catch (error) {
+                result.innerHTML = `<div class="error"><strong>❌ Backend Error:</strong> ${error.message}</div>`;
+            }
+        }
+        
+        async function testPdfList() {
+            const result = document.getElementById('pdf-result');
+            try {
+                const response = await fetch(`${API_BASE}/api/pdfs`);
+                const data = await response.json();
+                result.innerHTML = `<div class="success"><strong>✅ PDF API Response</strong><pre>${JSON.stringify(data, null, 2)}</pre></div>`;
+            } catch (error) {
+                result.innerHTML = `<div class="error"><strong>❌ PDF API Error:</strong> ${error.message}</div>`;
+            }
+        }
+        
+        async function testFrontendCode() {
+            const result = document.getElementById('frontend-result');
+            try {
+                // Simulate the frontend code from notes.html
+                const res = await fetch(`${API_BASE}/api/pdfs`);
+                if (!res.ok) {
+                    throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+                }
+                const data = await res.json();
+                const pdfs = data.pdfs || [];
+                
+                let html = `<div class="success"><strong>✅ Frontend Code Test</strong><br>`;
+                html += `Found ${pdfs.length} PDFs:<br>`;
+                
+                pdfs.forEach((pdf, index) => {
+                    const displayName = pdf.original_name || pdf.filename;
+                    const url = `${API_BASE}/api/pdfs/${encodeURIComponent(pdf.filename)}`;
+                    html += `<br>${index + 1}. ${displayName} (${pdf.size_formatted || 'Unknown size'}) - <a href="${url}" target="_blank">View</a>`;
+                });
+                
+                html += `</div>`;
+                result.innerHTML = html;
+                
+            } catch (error) {
+                result.innerHTML = `<div class="error"><strong>❌ Frontend Test Error:</strong> ${error.message}</div>`;
+            }
+        }
+        
+        // Auto-test on load
+        window.onload = () => {
+            setTimeout(testBackend, 500);
+        };
+    </script>
+</body>
+</html>
