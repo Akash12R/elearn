@@ -36,7 +36,7 @@
       pdfList.innerHTML = "";
       pdfs.forEach(pdf => {
         const li = document.createElement("li");
-        li.innerHTML = `<button onclick="viewPDF('http://localhost:8080/pdfs/${pdf}')">${pdf}</button>`;
+        li.innerHTML = `<button onclick="viewPDF('http://localhost:8080/pdfs/server/src/main/resources/static/pdfs/Assignment_ BeyondChats - FSWD.pdf')">${pdf}</button>`;
         pdfList.appendChild(li);
       });
     }
