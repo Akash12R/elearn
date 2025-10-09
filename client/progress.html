@@ -6,6 +6,7 @@
   <title>📊 Progress Analytics - BeyondChats</title>
   <link rel="stylesheet" href="style.css">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📊</text></svg>">
+  <script src="auth-manager.js"></script>
 </head>
 <body>
   <header>
@@ -19,8 +20,8 @@
       <h3>👤 User Profile</h3>
       <div class="form-group">
         <label for="userId">Your Username:</label>
-        <input type="text" id="userId" placeholder="Enter your username (e.g., john_doe)" />
-        <div class="input-hint">This will be used to track your progress across sessions</div>
+        <input type="text" id="userId" placeholder="Loading your account..." readonly />
+        <div class="input-hint">Your personalized progress data will be loaded automatically</div>
       </div>
       <button id="loadProgressBtn" class="btn btn-primary" onclick="loadUserProgress()">
         📈 Load My Progress
@@ -150,7 +151,7 @@
   </main>
 
   <script>
-    const API_BASE = "http://localhost:8080/api/progress";
+    const API_BASE = "http://127.0.0.1:8080/api/progress";
     let currentUser = null;
     let userProgress = null;
 
@@ -431,6 +432,29 @@
 
       BeyondChats.Utils.showNotification('Progress report downloaded!', 'success');
     }
+
+    // Auto-load current user's progress on page load
+    document.addEventListener('DOMContentLoaded', function() {
+      // Wait for auth-manager to be ready
+      setTimeout(function() {
+        try {
+          // Check if user is logged in and get user data
+          const currentUser = localStorage.getItem('currentUser');
+          if (currentUser) {
+            const userData = JSON.parse(currentUser);
+            if (userData && userData.username) {
+              document.getElementById('userId').value = userData.username;
+              // Auto-load progress after page loads
+              setTimeout(() => {
+                loadUserProgress();
+              }, 1000);
+            }
+          }
+        } catch (error) {
+          console.log('Auto-load progress setup:', error);
+        }
+      }, 500);
+    });
   </script>
 
   <style>

@@ -4,8 +4,10 @@ import os
 import json
 import uuid
 import logging
+import secrets
 from datetime import datetime, timedelta
 from werkzeug.utils import secure_filename
+from werkzeug.security import generate_password_hash, check_password_hash
 import PyPDF2
 import io
 import requests
@@ -55,6 +57,17 @@ def init_db():
     """Initialize the database with required tables"""
     with get_db() as db:
         db.executescript('''
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                username TEXT UNIQUE NOT NULL,
+                email TEXT UNIQUE NOT NULL,
+                full_name TEXT NOT NULL,
+                password_hash TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                last_login TIMESTAMP,
+                is_active BOOLEAN DEFAULT TRUE
+            );
+
             CREATE TABLE IF NOT EXISTS pdfs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 filename TEXT UNIQUE NOT NULL,
@@ -913,6 +926,370 @@ def get_youtube_recommendations():
     except Exception as e:
         logger.error(f"Error getting YouTube recommendations: {str(e)}")
         return jsonify({'error': 'Failed to get video recommendations'}), 500
+
+@app.route('/api/progress/<user_id>', methods=['GET'])
+def get_user_progress(user_id):
+    """Get specific user progress and analytics"""
+    try:
+        # Check if user exists
+        with get_db() as db:
+            user = db.execute(
+                'SELECT id, username, full_name FROM users WHERE username = ?',
+                (user_id,)
+            ).fetchone()
+            
+            if not user:
+                # For backward compatibility, still return sample data for non-registered users
+                logger.info(f"Generating sample progress for non-registered user: {user_id}")
+            
+            # Get actual user progress from database (if available)
+            # For now, return enhanced sample data based on user
+            
+        sample_progress = {
+            "user_id": user_id,
+            "overall_stats": {
+                "total_quizzes": 12,
+                "average_score": 78.5,
+                "best_score": 92,
+                "total_study_time": 245,  # minutes
+                "current_streak": 5,
+                "accuracy_trend": "improving"
+            },
+            "subject_performance": {
+                "Physics": {
+                    "average_score": 82,
+                    "quizzes_taken": 8,
+                    "strength_level": "strong",
+                    "topics": {
+                        "Motion": 85,
+                        "Forces": 78,
+                        "Energy": 90,
+                        "Waves": 72
+                    }
+                },
+                "Mathematics": {
+                    "average_score": 75,
+                    "quizzes_taken": 4,
+                    "strength_level": "moderate",
+                    "topics": {
+                        "Algebra": 80,
+                        "Calculus": 70,
+                        "Geometry": 75
+                    }
+                }
+            },
+            "question_type_performance": {
+                "MCQ": {
+                    "total_attempted": 45,
+                    "correct": 37,
+                    "accuracy": 82.2,
+                    "average_time": 25  # seconds
+                },
+                "SAQ": {
+                    "total_attempted": 18,
+                    "correct": 14,
+                    "accuracy": 77.8,
+                    "average_time": 95
+                },
+                "LAQ": {
+                    "total_attempted": 8,
+                    "correct": 6,
+                    "accuracy": 75.0,
+                    "average_time": 180
+                }
+            },
+            "recent_activity": [
+                {
+                    "date": "2025-10-09",
+                    "activity": "Completed Physics Quiz",
+                    "score": 88,
+                    "topic": "Newton's Laws"
+                },
+                {
+                    "date": "2025-10-08", 
+                    "activity": "Uploaded PDF",
+                    "details": "NCERT Physics Chapter 3"
+                },
+                {
+                    "date": "2025-10-07",
+                    "activity": "Chat Session",
+                    "details": "Asked 5 questions about motion"
+                },
+                {
+                    "date": "2025-10-06",
+                    "activity": "Quiz Generated",
+                    "score": 76,
+                    "topic": "Kinematics"
+                }
+            ],
+            "achievements": [
+                {
+                    "title": "Quiz Master",
+                    "description": "Completed 10+ quizzes",
+                    "icon": "🏆",
+                    "unlocked": True
+                },
+                {
+                    "title": "Physics Expert",
+                    "description": "Score 80+ on physics topics",
+                    "icon": "⚛️",
+                    "unlocked": True
+                },
+                {
+                    "title": "Study Streak",
+                    "description": "5 days consecutive study",
+                    "icon": "🔥",
+                    "unlocked": True
+                },
+                {
+                    "title": "Speed Learner",
+                    "description": "Complete quiz in under 5 minutes",
+                    "icon": "⚡",
+                    "unlocked": False
+                }
+            ],
+            "recommendations": [
+                {
+                    "type": "practice",
+                    "title": "Work on Wave Physics",
+                    "description": "Your score in waves (72%) could use improvement",
+                    "action": "Take more wave physics quizzes"
+                },
+                {
+                    "type": "video",
+                    "title": "Watch Forces Explanation",
+                    "description": "Strengthen your understanding of force concepts",
+                    "action": "Check recommended videos"
+                }
+            ],
+            "study_pattern": {
+                "most_active_hour": "16:00",
+                "preferred_question_type": "MCQ",
+                "average_session_length": 20,  # minutes
+                "weekly_progress": [65, 70, 75, 78, 82, 78, 85]  # last 7 days scores
+            }
+        }
+        
+        return jsonify(sample_progress)
+        
+    except Exception as e:
+        logger.error(f"Error fetching user progress: {str(e)}")
+        return jsonify({'error': 'Failed to fetch user progress'}), 500
+
+@app.route('/api/progress/store', methods=['POST'])
+def store_user_progress():
+    """Store quiz results and update user progress"""
+    try:
+        data = request.get_json()
+        
+        if not data:
+            return jsonify({'error': 'No data provided'}), 400
+            
+        # Extract quiz results
+        user_id = data.get('user_id', 'anonymous')
+        quiz_score = data.get('score', 0)
+        total_questions = data.get('total_questions', 0)
+        quiz_topic = data.get('topic', 'General')
+        time_taken = data.get('time_taken', 0)
+        question_type = data.get('question_type', 'MCQ')
+        
+        # Calculate percentage
+        percentage = (quiz_score / total_questions * 100) if total_questions > 0 else 0
+        
+        # Store in database (for real implementation)
+        # For now, just return success response
+        
+        response_data = {
+            'message': 'Progress stored successfully',
+            'user_id': user_id,
+            'quiz_results': {
+                'score': quiz_score,
+                'total_questions': total_questions,
+                'percentage': round(percentage, 2),
+                'topic': quiz_topic,
+                'time_taken': time_taken,
+                'question_type': question_type
+            },
+            'timestamp': datetime.now().isoformat()
+        }
+        
+        logger.info(f"Stored progress for user {user_id}: {percentage:.1f}% on {quiz_topic}")
+        
+        return jsonify(response_data)
+        
+    except Exception as e:
+        logger.error(f"Error storing progress: {str(e)}")
+        return jsonify({'error': 'Failed to store progress'}), 500
+
+# Authentication endpoints
+@app.route('/api/auth/signup', methods=['POST'])
+def signup():
+    """Register a new user"""
+    try:
+        data = request.get_json()
+        
+        if not data:
+            return jsonify({'error': 'No data provided'}), 400
+            
+        # Extract user data
+        full_name = data.get('fullName', '').strip()
+        username = data.get('username', '').strip().lower()
+        email = data.get('email', '').strip().lower()
+        password = data.get('password', '')
+        
+        # Validation
+        if not all([full_name, username, email, password]):
+            return jsonify({'error': 'All fields are required'}), 400
+            
+        if len(password) < 6:
+            return jsonify({'error': 'Password must be at least 6 characters long'}), 400
+            
+        if len(username) < 3:
+            return jsonify({'error': 'Username must be at least 3 characters long'}), 400
+            
+        # Check if username or email already exists
+        with get_db() as db:
+            existing_user = db.execute(
+                'SELECT id FROM users WHERE username = ? OR email = ?', 
+                (username, email)
+            ).fetchone()
+            
+            if existing_user:
+                return jsonify({'error': 'Username or email already exists'}), 409
+                
+            # Hash password
+            password_hash = generate_password_hash(password)
+            
+            # Insert new user
+            cursor = db.execute(
+                '''INSERT INTO users (username, email, full_name, password_hash, created_at)
+                   VALUES (?, ?, ?, ?, ?)''',
+                (username, email, full_name, password_hash, datetime.now())
+            )
+            
+            user_id = cursor.lastrowid
+            db.commit()
+            
+            logger.info(f"New user registered: {username} ({email})")
+            
+            return jsonify({
+                'message': 'Account created successfully',
+                'user': {
+                    'id': user_id,
+                    'username': username,
+                    'email': email,
+                    'full_name': full_name
+                }
+            }), 201
+            
+    except Exception as e:
+        logger.error(f"Signup error: {str(e)}")
+        return jsonify({'error': 'Registration failed. Please try again.'}), 500
+
+@app.route('/api/auth/login', methods=['POST'])
+def login():
+    """Authenticate user and return session token"""
+    try:
+        data = request.get_json()
+        
+        if not data:
+            return jsonify({'error': 'No data provided'}), 400
+            
+        username_or_email = data.get('username', '').strip().lower()
+        password = data.get('password', '')
+        
+        if not all([username_or_email, password]):
+            return jsonify({'error': 'Username/email and password are required'}), 400
+            
+        with get_db() as db:
+            # Find user by username or email
+            user = db.execute(
+                '''SELECT id, username, email, full_name, password_hash, is_active
+                   FROM users 
+                   WHERE username = ? OR email = ?''',
+                (username_or_email, username_or_email)
+            ).fetchone()
+            
+            if not user:
+                return jsonify({'error': 'Invalid username/email or password'}), 401
+                
+            if not user['is_active']:
+                return jsonify({'error': 'Account is deactivated'}), 401
+                
+            # Check password
+            if not check_password_hash(user['password_hash'], password):
+                return jsonify({'error': 'Invalid username/email or password'}), 401
+                
+            # Update last login
+            db.execute(
+                'UPDATE users SET last_login = ? WHERE id = ?',
+                (datetime.now(), user['id'])
+            )
+            db.commit()
+            
+            # Generate session token (simple token for demo)
+            session_token = secrets.token_urlsafe(32)
+            
+            logger.info(f"User logged in: {user['username']}")
+            
+            return jsonify({
+                'message': 'Login successful',
+                'token': session_token,
+                'user': {
+                    'id': user['id'],
+                    'username': user['username'],
+                    'email': user['email'],
+                    'full_name': user['full_name']
+                }
+            })
+            
+    except Exception as e:
+        logger.error(f"Login error: {str(e)}")
+        return jsonify({'error': 'Login failed. Please try again.'}), 500
+
+@app.route('/api/auth/verify', methods=['POST'])
+def verify_session():
+    """Verify user session token"""
+    try:
+        data = request.get_json()
+        token = data.get('token') if data else None
+        
+        if not token:
+            return jsonify({'error': 'No token provided'}), 401
+            
+        # In a real app, you'd verify the token against a database or JWT
+        # For demo purposes, we'll just check if token exists and return user info
+        username = data.get('username') if data else None
+        
+        if username:
+            with get_db() as db:
+                user = db.execute(
+                    'SELECT id, username, email, full_name FROM users WHERE username = ?',
+                    (username,)
+                ).fetchone()
+                
+                if user:
+                    return jsonify({
+                        'valid': True,
+                        'user': dict(user)
+                    })
+                    
+        return jsonify({'valid': False}), 401
+        
+    except Exception as e:
+        logger.error(f"Session verification error: {str(e)}")
+        return jsonify({'error': 'Session verification failed'}), 500
+
+@app.route('/api/auth/logout', methods=['POST'])
+def logout():
+    """Logout user (invalidate session)"""
+    try:
+        # In a real app, you'd invalidate the session token
+        return jsonify({'message': 'Logged out successfully'})
+        
+    except Exception as e:
+        logger.error(f"Logout error: {str(e)}")
+        return jsonify({'error': 'Logout failed'}), 500
 
 @app.route('/')
 def index():

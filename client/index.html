@@ -9,6 +9,64 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📚</text></svg>">
 </head>
 <body>
+  <!-- Authentication check -->
+  <script>
+    // Check authentication on page load
+    document.addEventListener('DOMContentLoaded', function() {
+      const currentUser = localStorage.getItem('currentUser');
+      const userToken = localStorage.getItem('userToken');
+      
+      if (!currentUser || !userToken) {
+        // User not logged in, redirect to auth page
+        window.location.href = 'auth.html';
+        return;
+      }
+      
+      // Display welcome message
+      const userData = JSON.parse(localStorage.getItem('userData') || '{}');
+      if (userData.full_name) {
+        const header = document.querySelector('header p');
+        header.textContent = `Welcome back, ${userData.full_name}! Ready to continue learning?`;
+      }
+      
+      // Add logout button to header
+      addLogoutButton();
+    });
+    
+    function addLogoutButton() {
+      const header = document.querySelector('header');
+      const logoutBtn = document.createElement('button');
+      logoutBtn.innerHTML = '🚪 Logout';
+      logoutBtn.style.cssText = `
+        position: absolute;
+        top: 20px;
+        right: 20px;
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        color: white;
+        padding: 8px 16px;
+        border-radius: 8px;
+        cursor: pointer;
+        backdrop-filter: blur(10px);
+        transition: all 0.3s ease;
+      `;
+      logoutBtn.onclick = function() {
+        if (confirm('Are you sure you want to logout?')) {
+          localStorage.removeItem('currentUser');
+          localStorage.removeItem('userToken');
+          localStorage.removeItem('userData');
+          window.location.href = 'auth.html';
+        }
+      };
+      logoutBtn.onmouseover = function() {
+        this.style.background = 'rgba(255, 255, 255, 0.2)';
+      };
+      logoutBtn.onmouseout = function() {
+        this.style.background = 'rgba(255, 255, 255, 0.1)';
+      };
+      header.appendChild(logoutBtn);
+    }
+  </script>
   <header>
     <h1>🎓 BeyondChats Learning Hub</h1>
     <p>Your AI-powered study companion for smarter learning and academic excellence</p>
