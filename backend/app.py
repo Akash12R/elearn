@@ -1364,8 +1364,17 @@ def file_too_large(error):
     return jsonify({'error': 'File too large. Maximum size is 50MB.'}), 413
 
 # Initialize database on startup
-if __name__ == '__main__':
+def initialize_app():
+    """Initialize the application"""
     init_db()
     logger.info("BeyondChats Learning Hub API starting...")
     logger.info(f"Upload directory: {app.config['UPLOAD_FOLDER']}")
-    app.run(host='0.0.0.0', port=8080, debug=True)
+
+if __name__ == '__main__':
+    initialize_app()
+    port = int(os.environ.get('PORT', 8080))
+    debug = os.environ.get('FLASK_ENV') == 'development'
+    app.run(host='0.0.0.0', port=port, debug=debug)
+else:
+    # For production deployment
+    initialize_app()
