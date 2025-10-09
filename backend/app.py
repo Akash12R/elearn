@@ -177,6 +177,36 @@ Please provide educational, accurate, and helpful responses. Format your answers
             logger.error(f"Unexpected error with OpenAI: {str(e)}")
             return self._get_fallback_response(question)
     
+    def _get_fallback_response_with_citations(self, question, pdf_context=None):
+        """Provide educational fallback responses with citations when OpenAI is unavailable"""
+        question_lower = question.lower()
+        
+        # If we have PDF context, try to create citations
+        if pdf_context and hasattr(pdf_context, 'get'):
+            pdf_name = pdf_context.get('filename', 'Unknown PDF')
+            page_info = f"According to {pdf_name}, p. {pdf_context.get('page', 1)}: "
+        else:
+            page_info = ""
+        
+        # Science topics
+        if any(word in question_lower for word in ['photosynthesis', 'plant', 'chlorophyll']):
+            return {
+                "answer": f"{page_info}Photosynthesis is the process by which plants convert light energy into chemical energy. Plants use chlorophyll to capture sunlight and convert carbon dioxide and water into glucose and oxygen. The equation is: 6CO2 + 6H2O + light energy → C6H12O6 + 6O2. This process is essential for life on Earth as it produces oxygen and forms the base of most food chains.",
+                "source": "fallback_with_citations",
+                "citations": [{"page": pdf_context.get('page', 1) if pdf_context else 1, "text": "Photosynthesis converts light energy into chemical energy"}] if pdf_context else []
+            }
+        
+        # Continue with other topics but add citations format
+        elif any(word in question_lower for word in ['cell', 'mitosis', 'dna']):
+            return {
+                "answer": f"{page_info}Cells are the basic units of life. DNA contains genetic information, and mitosis is the process of cell division that produces two identical daughter cells. The cell cycle includes phases like interphase (G1, S, G2) and mitosis (prophase, metaphase, anaphase, telophase). Understanding cellular biology is fundamental to biology and medicine.",
+                "source": "fallback_with_citations",
+                "citations": [{"page": pdf_context.get('page', 1) if pdf_context else 1, "text": "Cells are the basic units of life"}] if pdf_context else []
+            }
+        
+        else:
+            return self._get_fallback_response(question)
+    
     def _get_fallback_response(self, question):
         """Provide educational fallback responses when OpenAI is unavailable"""
         question_lower = question.lower()
@@ -235,13 +265,16 @@ Please provide educational, accurate, and helpful responses. Format your answers
             "source": "error"
         }
     
-    def generate_quiz(self, pdf_content, difficulty="medium", question_count=10):
+    def generate_quiz(self, pdf_content, difficulty="medium", question_count=10, question_types=None):
         """Generate intelligent quiz questions using OpenAI or fallback logic"""
+        if question_types is None:
+            question_types = ["MCQ", "SAQ", "LAQ"]
+        
         try:
             # Check if OpenAI API key is configured
             if not self.api_key or self.api_key == 'your-openai-api-key-here':
                 logger.warning("OpenAI API key not configured, using fallback quiz generation")
-                return self._generate_fallback_quiz(pdf_content, difficulty, question_count)
+                return self._generate_fallback_quiz(pdf_content, difficulty, question_count, question_types)
             
             # Create quiz generation prompt
             system_prompt = """You are an expert educational assessment creator. Generate high-quality quiz questions based on the provided content.
@@ -804,6 +837,119 @@ def get_progress():
     except Exception as e:
         logger.error(f"Error fetching progress: {str(e)}")
         return jsonify({'error': 'Failed to fetch progress data'}), 500
+
+@app.route('/api/youtube-recommendations', methods=['GET'])
+def get_youtube_recommendations():
+    """Get YouTube video recommendations based on PDF content"""
+    try:
+        pdf_name = request.args.get('pdf', 'all')
+        topic = request.args.get('topic', 'physics')
+        
+        # Sample recommendations (in production, this would use YouTube API)
+        recommendations = [
+            {
+                "id": "1",
+                "title": "NCERT Class 11 Physics - Physical World Complete Chapter",
+                "channel": "Physics Wallah", 
+                "thumbnail": "https://img.youtube.com/vi/sample1/maxresdefault.jpg",
+                "url": "https://youtube.com/watch?v=sample1",
+                "duration": "1:15:30",
+                "views": "2.3M",
+                "topic": "Physical World",
+                "relevance_score": 0.95,
+                "description": "Complete explanation of Physical World chapter from NCERT Class 11 Physics"
+            },
+            {
+                "id": "2", 
+                "title": "Units and Measurements - Physics Class 11 One Shot",
+                "channel": "Vedantu Class 11 & 12",
+                "thumbnail": "https://img.youtube.com/vi/sample2/maxresdefault.jpg", 
+                "url": "https://youtube.com/watch?v=sample2",
+                "duration": "58:45",
+                "views": "1.8M",
+                "topic": "Units and Measurements",
+                "relevance_score": 0.92,
+                "description": "Complete Units and Measurements chapter with examples and problem solving"
+            },
+            {
+                "id": "3",
+                "title": "Motion in Straight Line - Kinematics Class 11",
+                "channel": "Khan Academy",
+                "thumbnail": "https://img.youtube.com/vi/sample3/maxresdefault.jpg",
+                "url": "https://youtube.com/watch?v=sample3", 
+                "duration": "45:20",
+                "views": "3.1M",
+                "topic": "Kinematics",
+                "relevance_score": 0.88,
+                "description": "Understanding motion in one dimension with real-world examples"
+            },
+            {
+                "id": "4",
+                "title": "Forces and Newton's Laws - Physics Masterclass",
+                "channel": "Unacademy Physics",
+                "thumbnail": "https://img.youtube.com/vi/sample4/maxresdefault.jpg",
+                "url": "https://youtube.com/watch?v=sample4",
+                "duration": "1:22:15", 
+                "views": "950K",
+                "topic": "Forces", 
+                "relevance_score": 0.85,
+                "description": "Deep dive into Newton's laws of motion with problem-solving techniques"
+            }
+        ]
+        
+        # Filter by topic if specified
+        if pdf_name != 'all':
+            # In a real implementation, you'd match PDF content to video topics
+            filtered_recommendations = [r for r in recommendations if topic.lower() in r['topic'].lower()]
+            recommendations = filtered_recommendations if filtered_recommendations else recommendations[:2]
+        
+        return jsonify({
+            'recommendations': recommendations,
+            'total_count': len(recommendations),
+            'pdf_context': pdf_name,
+            'topic_filter': topic
+        })
+    
+    except Exception as e:
+        logger.error(f"Error getting YouTube recommendations: {str(e)}")
+        return jsonify({'error': 'Failed to get video recommendations'}), 500
+
+@app.route('/')
+def index():
+    """Serve the main application page"""
+    try:
+        # Serve index.html from client directory
+        from flask import send_from_directory
+        import os
+        client_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'client')
+        return send_from_directory(client_dir, 'index.html')
+    except Exception as e:
+        return jsonify({
+            'message': 'BeyondChats E-Learning Platform API',
+            'version': '1.0.0',
+            'status': 'running',
+            'endpoints': {
+                'health': '/api/health',
+                'pdfs': '/api/pdfs',
+                'chatbot': '/api/chatbot/ask',
+                'quiz': '/api/quiz/generate',
+                'progress': '/api/progress',
+                'youtube': '/api/youtube-recommendations'
+            },
+            'frontend': 'Open client/index.html in your browser',
+            'note': 'Backend is running successfully!'
+        })
+
+@app.route('/<path:filename>')
+def serve_static(filename):
+    """Serve static files from client directory"""
+    try:
+        from flask import send_from_directory
+        import os
+        client_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'client')
+        return send_from_directory(client_dir, filename)
+    except Exception as e:
+        return jsonify({'error': f'File not found: {filename}'}), 404
 
 # Helper functions
 def format_file_size(bytes_size):

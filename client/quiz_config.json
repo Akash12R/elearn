@@ -1,0 +1,17 @@
+{
+  "question_types": {
+    "MCQ": "Multiple Choice Questions (4 options)",
+    "SAQ": "Short Answer Questions (2-3 lines)",
+    "LAQ": "Long Answer Questions (paragraph)"
+  },
+  "difficulty_levels": [
+    "Easy",
+    "Medium",
+    "Hard"
+  ],
+  "scoring_system": {
+    "MCQ": 1,
+    "SAQ": 3,
+    "LAQ": 5
+  }
+}

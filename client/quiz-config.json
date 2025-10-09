@@ -1,0 +1,69 @@
+{
+  "question_types": {
+    "MCQ": {
+      "name": "Multiple Choice Questions",
+      "description": "4 options with one correct answer",
+      "points": 1,
+      "time_limit": 30
+    },
+    "SAQ": {
+      "name": "Short Answer Questions", 
+      "description": "Brief answers in 2-3 lines",
+      "points": 3,
+      "time_limit": 120
+    },
+    "LAQ": {
+      "name": "Long Answer Questions",
+      "description": "Detailed paragraph answers",
+      "points": 5,
+      "time_limit": 300
+    }
+  },
+  "difficulty_levels": {
+    "easy": {
+      "name": "Easy",
+      "description": "Basic concepts and definitions",
+      "time_multiplier": 1.5
+    },
+    "medium": {
+      "name": "Medium", 
+      "description": "Application of concepts",
+      "time_multiplier": 1.0
+    },
+    "hard": {
+      "name": "Hard",
+      "description": "Analysis and critical thinking",
+      "time_multiplier": 0.8
+    }
+  },
+  "sample_questions": {
+    "MCQ": {
+      "physics": [
+        {
+          "question": "What is the SI unit of force?",
+          "options": ["Newton", "Joule", "Watt", "Pascal"],
+          "correct": 0,
+          "explanation": "Newton is the SI unit of force, defined as kg⋅m/s²"
+        }
+      ]
+    },
+    "SAQ": {
+      "physics": [
+        {
+          "question": "Explain the concept of inertia with an example.",
+          "sample_answer": "Inertia is the tendency of an object to maintain its state of motion. For example, when a bus suddenly stops, passengers move forward due to inertia.",
+          "key_points": ["tendency to maintain motion", "example provided", "Newton's first law"]
+        }
+      ]
+    },
+    "LAQ": {
+      "physics": [
+        {
+          "question": "Derive the equations of motion for uniform acceleration and explain their applications.",
+          "sample_answer": "The three equations of motion are: v = u + at, s = ut + ½at², v² = u² + 2as. These describe motion with constant acceleration...",
+          "key_points": ["all three equations", "derivation steps", "practical applications", "assumptions mentioned"]
+        }
+      ]
+    }
+  }
+}

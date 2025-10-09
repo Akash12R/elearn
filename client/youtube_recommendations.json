@@ -1,0 +1,23 @@
+[
+  {
+    "title": "Introduction to Physics - Class 11",
+    "channel": "Physics Wallah",
+    "url": "https://youtube.com/watch?v=sample1",
+    "topic": "Physical World",
+    "duration": "45:30"
+  },
+  {
+    "title": "Units and Measurements Explained",
+    "channel": "Vedantu",
+    "url": "https://youtube.com/watch?v=sample2",
+    "topic": "Units and Measurements",
+    "duration": "38:15"
+  },
+  {
+    "title": "Motion in One Dimension",
+    "channel": "Khan Academy",
+    "url": "https://youtube.com/watch?v=sample3",
+    "topic": "Kinematics",
+    "duration": "52:20"
+  }
+]
